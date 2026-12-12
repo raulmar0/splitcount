@@ -5,6 +5,21 @@ export const SYNC_API = import.meta.env?.VITE_SYNC_API || 'https://entre-sync.ra
 const ID = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
+export function pollWhileVisible(refresh, intervalMs) {
+  const run = () => { if (!globalThis.document?.hidden) void refresh(); };
+  run();
+  const timer = globalThis.setInterval(run, intervalMs);
+  globalThis.addEventListener?.('focus', run);
+  globalThis.addEventListener?.('online', run);
+  globalThis.document?.addEventListener('visibilitychange', run);
+  return () => {
+    globalThis.clearInterval(timer);
+    globalThis.removeEventListener?.('focus', run);
+    globalThis.removeEventListener?.('online', run);
+    globalThis.document?.removeEventListener('visibilitychange', run);
+  };
+}
+
 export class SyncError extends Error {
   constructor(message, code = 'invalid_response', latest = null) {
     super(message);

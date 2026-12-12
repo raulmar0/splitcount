@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { formatMoney, parseMoney, splitAmount } from './domain.js';
-import { moneyInput, prepareExpense, todayInMonterrey } from './expense-draft.js';
+import { moneyInput, parseExactShares, prepareExpense, todayInMonterrey } from './expense-draft.js';
 import Modal from './Modal.jsx';
 import CustomSelect from './CustomSelect.jsx';
 import { useI18n } from './i18n.jsx';
@@ -19,6 +19,10 @@ function Avatar({ member, index }) {
   return <span className={`avatar avatar-${index % 5} small`} aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>;
 }
 
+function exactInputs(members, shares) {
+  return Object.fromEntries(members.map(({ id }) => [id, Object.hasOwn(shares, id) ? moneyInput(shares[id]) : '']));
+}
+
 export default function ExpenseForm({ group, expense, onSave, onClose }) {
   const { t } = useI18n();
   // The open form owns its baseline, even if a shared group refreshes while typing.
@@ -31,9 +35,7 @@ export default function ExpenseForm({ group, expense, onSave, onClose }) {
   const [paidBy, setPaidBy] = useState(baseline.expense?.paidBy || baseline.group._selfId || members[0]?.id || '');
   const [participants, setParticipants] = useState(() => [...(baseline.expense?.participants || members.map(member => member.id))]);
   const [mode, setMode] = useState(baseline.expense?.splitMode || 'equal');
-  const [exact, setExact] = useState(() => Object.fromEntries(members.map(member => [
-    member.id, baseline.expense?.shares[member.id] !== undefined ? moneyInput(baseline.expense.shares[member.id]) : '',
-  ])));
+  const [exact, setExact] = useState(() => mode === 'exact' ? exactInputs(members, baseline.expense.shares) : null);
   const [category, setCategory] = useState(baseline.expense?.category || 'food');
   const [date, setDate] = useState(() => baseline.expense?.date || todayInMonterrey());
   const [note, setNote] = useState(baseline.expense?.note || '');
@@ -43,12 +45,13 @@ export default function ExpenseForm({ group, expense, onSave, onClose }) {
   const [focusRequest, setFocusRequest] = useState({ field: 'amount' });
   const fields = useRef({});
   const saving = useRef(false);
-  const exactStarted = useRef(Boolean(baseline.expense));
 
   const cents = parseMoney(amount);
-  const shares = cents > 0 && participants.length ? splitAmount(cents, participants) : {};
-  const exactTotal = participants.reduce((sum, id) => sum + (parseMoney(exact[id]) ?? 0), 0);
-  const remaining = (cents || 0) - exactTotal;
+  const shares = mode === 'equal' && cents > 0 && participants.length ? splitAmount(cents, participants) : {};
+  const split = mode === 'exact' ? parseExactShares(participants, exact) : null;
+  const remaining = split && cents - split.total;
+  const matches = remaining === 0 && !split.invalidId;
+  const invalidShare = id => t('Escribe un importe válido para {name}.', { name: members.find(member => member.id === id).name });
   const details = { amount, title, paidBy, date };
 
   useEffect(() => {
@@ -66,12 +69,7 @@ export default function ExpenseForm({ group, expense, onSave, onClose }) {
   }
 
   function chooseMode(nextMode) {
-    if (nextMode === 'exact' && !exactStarted.current) {
-      setExact(Object.fromEntries(members.map(member => [member.id,
-        shares[member.id] !== undefined ? moneyInput(shares[member.id]) : '',
-      ])));
-      exactStarted.current = true;
-    }
+    if (nextMode === 'exact' && !exact) setExact(exactInputs(members, shares));
     setMode(nextMode);
     clearError();
   }
@@ -174,12 +172,15 @@ export default function ExpenseForm({ group, expense, onSave, onClose }) {
             </div>;
           })}
         </div>
-        {mode === 'exact' && cents > 0 && <p className={`split-remainder ${remaining === 0 && participants.length ? 'positive' : ''}`} role="status">
-          {remaining === 0 && participants.length ? t('El reparto suma el total.') : remaining < 0 ? t('Te pasaste por {amount}.', { amount: formatMoney(-remaining, currency) }) : t('Faltan por repartir {amount}.', { amount: formatMoney(remaining, currency) })}
+        {split && cents > 0 && error?.field !== 'exact' && <p className={`split-remainder ${matches ? 'positive' : ''}`} role="status">
+          {matches ? t('El reparto suma el total.')
+            : remaining === 0 ? invalidShare(split.invalidId)
+            : remaining < 0 ? t('Te pasaste por {amount}.', { amount: formatMoney(-remaining, currency) })
+            : t('Faltan por repartir {amount}.', { amount: formatMoney(remaining, currency) })}
         </p>}
       </section>
 
-      {error && <p className="form-error" id="expense-form-error" role="alert" tabIndex={-1} ref={element => { fields.current.error = element; }}>{error.field === 'exact' ? t('Escribe un importe válido para {name}.', { name: members.find(member => member.id === error.memberId)?.name || '' }) : t(error.message)}</p>}
+      {error && <p className="form-error" id="expense-form-error" role="alert" tabIndex={-1} ref={element => { fields.current.error = element; }}>{error.field === 'exact' ? invalidShare(error.memberId) : t(error.message)}</p>}
       <footer className="flow-actions">
         <button type="button" className="button secondary" onClick={onClose} disabled={busy}>{t('Cancelar')}</button>
         <button type="submit" className="button primary" disabled={busy}>

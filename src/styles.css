@@ -519,15 +519,6 @@ input[aria-invalid='true'], select[aria-invalid='true'], textarea[aria-invalid='
 .split-member > strong { font-size: 14px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .detail-note { margin-top: 20px; color: var(--muted); font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .confirm-message { margin-bottom: 24px; color: var(--muted); font-size: 14px; line-height: 1.7; }
-.data-options { display: grid; gap: 12px; margin-bottom: 24px; }
-.data-options > button { display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 16px; border: 1px solid var(--control); border-radius: var(--radius-control); text-align: left; }
-.data-options > button:hover { background: var(--raised); }
-.data-options > button > span:nth-child(2) { flex: 1; min-width: 0; }
-.data-options strong { display: block; font-size: 14px; font-weight: 500; }
-.data-options small { display: block; margin-top: 5px; color: var(--faint); font-size: 12px; line-height: 1.5; }
-.data-options > button > svg { width: 17px; color: var(--faint); }
-.data-stats { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 12px; margin-top: 24px; color: var(--muted); font-size: 12px; }
-.data-stats strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .help-steps { display: grid; gap: 24px; margin: 24px 0; }
 .help-steps > div { display: flex; gap: 12px; }
 .help-steps > div > span { display: none; }

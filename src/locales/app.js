@@ -1092,54 +1092,6 @@ export default {
     "Grupos adicionados à sua conta.",
     "Gruppi aggiunti al tuo account."
   ],
-  "Tus planes, a salvo.": [
-    "Your data, safe.",
-    "Vos données à l’abri.",
-    "Seus dados seguros.",
-    "I tuoi dati al sicuro."
-  ],
-  "Tus datos son tuyos. Guárdalos y llévalos contigo.": [
-    "Your data belongs to you. Save it and take it with you.",
-    "Vos données vous appartiennent. Sauvegardez-les et emportez-les.",
-    "Seus dados são seus. Salve e leve com você.",
-    "I tuoi dati sono tuoi. Salvali e portali con te."
-  ],
-  "Descargar un respaldo": [
-    "Download a backup",
-    "Télécharger une sauvegarde",
-    "Baixar um backup",
-    "Scarica un backup"
-  ],
-  "Todos tus grupos, gastos y pagos en JSON": [
-    "All your groups, expenses and payments in JSON",
-    "Tous vos groupes, dépenses et paiements en JSON",
-    "Todos os seus grupos, despesas e pagamentos em JSON",
-    "Tutti i tuoi gruppi, spese e pagamenti in JSON"
-  ],
-  "Recupera tus datos en este dispositivo": [
-    "Restore your data on this device",
-    "Récupérez vos données sur cet appareil",
-    "Recupere seus dados neste dispositivo",
-    "Ripristina i tuoi dati su questo dispositivo"
-  ],
-  "Los grupos compartidos se guardan en línea y se sincronizan. Los grupos locales permanecen en este navegador. Tu respaldo JSON incluye los enlaces privados: guárdalo solo donde tú puedas acceder.": [
-    "Shared groups are saved online and synced. Local groups stay in this browser. Your JSON backup includes private links: keep it somewhere only you can access.",
-    "Les groupes partagés sont enregistrés en ligne et synchronisés. Les groupes locaux restent dans ce navigateur. Votre sauvegarde JSON contient les liens privés : gardez-la dans un endroit accessible à vous seul.",
-    "Grupos compartilhados são salvos e sincronizados online. Os locais ficam neste navegador. O backup JSON inclui links privados: guarde-o onde só você tenha acesso.",
-    "I gruppi condivisi sono salvati online e sincronizzati. Quelli locali restano nel browser. Il backup JSON include link privati: conservalo dove solo tu puoi accedere."
-  ],
-  "grupos": [
-    "groups",
-    "groupes",
-    "grupos",
-    "gruppi"
-  ],
-  "pagos": [
-    "payments",
-    "paiements",
-    "pagamentos",
-    "pagamenti"
-  ],
   "Compartir, así de fácil.": [
     "Sharing made easy.",
     "Partager, tout simplement.",

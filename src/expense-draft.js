@@ -27,6 +27,13 @@ export function validateExpenseDetails(draft, members) {
   return null;
 }
 
+export function parseExactShares(participants, exact) {
+  const shares = Object.fromEntries(participants.map(id => [id, parseMoney(exact[id])]));
+  const invalidId = participants.find(id => shares[id] === null);
+  const total = Object.values(shares).reduce((sum, share) => sum + (share ?? 0), 0);
+  return { shares, invalidId, total };
+}
+
 /** Build the persisted expense only after both steps are valid. All math stays in cents. */
 export function prepareExpense(draft, members) {
   const detailsError = validateExpenseDetails(draft, members);
@@ -46,18 +53,15 @@ export function prepareExpense(draft, members) {
   if (draft.splitMode === 'equal') {
     shares = splitAmount(amount, participants);
   } else if (draft.splitMode === 'exact') {
-    shares = {};
-    for (const id of participants) {
-      const share = parseMoney(draft.exact[id]);
-      if (share === null) {
-        const member = members.find(person => person.id === id);
-        return { error: { field: 'exact', memberId: id, message: `Escribe un importe válido para ${member.name}.` } };
-      }
-      shares[id] = share;
+    const split = parseExactShares(participants, draft.exact);
+    if (split.invalidId) {
+      const member = members.find(person => person.id === split.invalidId);
+      return { error: { field: 'exact', memberId: member.id, message: `Escribe un importe válido para ${member.name}.` } };
     }
-    if (Object.values(shares).reduce((sum, share) => sum + share, 0) !== amount) {
+    if (split.total !== amount) {
       return { error: { field: 'shares', message: 'Los importes de cada persona deben sumar el total del gasto.' } };
     }
+    shares = split.shares;
   } else {
     return { error: { field: 'participants', message: 'Elige cómo repartir el gasto.' } };
   }

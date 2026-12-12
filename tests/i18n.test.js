@@ -33,8 +33,10 @@ test('changing language formats integer cents and currencies in the selected loc
   assert.equal(getLocale(), 'fr-FR');
   assert.equal(formatMoney(123456, 'EUR'), '1\u202f234,56\u00a0€');
   setLanguagePreference('en', { persist: false });
+  assert.equal(formatMoney(123456, 'EUR'), '€1,234.56');
   assert.equal(formatMoney(123456, 'USD'), '$1,234.56');
   setLanguagePreference('es', { persist: false });
+  assert.equal(formatMoney(123456, 'USD'), 'USD\u00a01,234.56');
   assert.equal(formatMoney(123456, 'MXN'), '$1,234.56');
 });
 

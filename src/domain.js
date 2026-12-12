@@ -157,8 +157,15 @@ export function parseMoney(input) {
   return isCents(cents) ? cents : null;
 }
 
+const moneyFormats = new Map();
+
 export function formatMoney(cents, currency = 'MXN') {
-  return new Intl.NumberFormat(getLocale(), {
-    style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(cents / 100);
+  const locale = getLocale();
+  const key = `${locale}:${currency}`;
+  if (!moneyFormats.has(key)) {
+    moneyFormats.set(key, new Intl.NumberFormat(locale, {
+      style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+    }));
+  }
+  return moneyFormats.get(key).format(cents / 100);
 }

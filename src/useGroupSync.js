@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   SyncError, attachRemoteGroup, commitSharedGroup, createSharedGroup,
-  fetchSharedGroup, isSharedMetadata, parseInvite,
+  fetchSharedGroup, isSharedMetadata, parseInvite, pollWhileVisible,
 } from './sync.js';
 import { canonicalizeGroup } from './sync-protocol.js';
 import { validateState } from './domain.js';
@@ -41,7 +41,11 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
   }, []);
 
   const report = useCallback((id, status, error = '') => {
-    if (mounted.current) setGroupResults(previous => ({ ...previous, [id]: { status, error } }));
+    if (mounted.current) setGroupResults(previous => {
+      const last = previous[id];
+      if (last?.status === status && last.error === error) return previous;
+      return { ...previous, [id]: { status, error } };
+    });
   }, []);
 
   // Validate every response, and preserve the viewer chosen on this device.
@@ -181,17 +185,11 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
   const activeToken = validSharing(active) ? active._shared.token : null;
   useEffect(() => {
     if (!activeToken || !enabled) return undefined;
-    const refresh = () => { void poll(activeId); };
+    const stopPolling = pollWhileVisible(() => poll(activeId), 3000);
     const offline = () => { if (!pendingSet.current.has(activeId)) report(activeId, 'offline', OFFLINE); };
-    refresh();
-    const interval = globalThis.setInterval(refresh, 3000);
-    globalThis.addEventListener?.('focus', refresh);
-    globalThis.addEventListener?.('online', refresh);
     globalThis.addEventListener?.('offline', offline);
     return () => {
-      globalThis.clearInterval(interval);
-      globalThis.removeEventListener?.('focus', refresh);
-      globalThis.removeEventListener?.('online', refresh);
+      stopPolling();
       globalThis.removeEventListener?.('offline', offline);
     };
   }, [activeId, activeToken, enabled, poll, report]);

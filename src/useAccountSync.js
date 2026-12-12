@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { attachAccountGroup, isAccountEntry, registrationBody, validateDirectory } from './account-sync.js';
-import { fetchSharedGroup, SyncError } from './sync.js';
+import { fetchSharedGroup, pollWhileVisible, SyncError } from './sync.js';
 import { validateState } from './domain.js';
 
 const authError = () => new SyncError('Vuelve a iniciar sesión para sincronizar. Tus datos y borradores se conservan.', 'auth_required');
@@ -63,11 +63,12 @@ export default function useAccountSync({ auth, state, setState, paused = false }
     try {
       const directory = validateDirectory(await auth.request('/account/groups'));
       check(signal);
+      const stale = () => generation !== epoch.current || latest.current.paused || directory.revision < revision.current;
       // Fetch at most four ledgers at once; a failed recovery never replaces the cache with a partial list.
       const recovered = new Array(directory.groups.length);
       let next = 0;
       await Promise.all(Array.from({ length: Math.min(4, directory.groups.length) }, async () => {
-        while (next < directory.groups.length) {
+        while (next < directory.groups.length && !stale()) {
           const index = next++;
           const entry = directory.groups[index];
           const envelope = await fetchSharedGroup(entry, { signal });
@@ -76,16 +77,19 @@ export default function useAccountSync({ auth, state, setState, paused = false }
         }
       }));
       check(signal);
-      if (generation !== epoch.current || latest.current.paused || directory.revision < revision.current) return;
+      if (stale()) return;
       revision.current = directory.revision;
       const ids = new Set(directory.groups.map(entry => entry.id));
       for (const key of inviteSources.current.keys()) if (!ids.has(key.split('.')[0])) inviteSources.current.delete(key);
       setState(previous => {
-        if (generation !== epoch.current || latest.current.paused || !available(latest.current.auth)) return previous;
+        if (stale() || !available(latest.current.auth)) return previous;
         const recoveredGroups = new Map(recovered.map(({ entry, envelope }) => {
           const local = previous.groups.find(group => group.id === entry.id);
-          const newest = local?._shared?.token === entry.token && local._shared.revision > envelope.revision
-            ? { group: local, revision: local._shared.revision } : envelope;
+          // Identity and ledger edits advance independently, even when the directory hasn't changed.
+          const upToDate = local?._shared?.token === entry.token && local._shared.revision >= envelope.revision;
+          if (upToDate && local._account?.version === entry.version && local._account.sourceId === entry.sourceId
+            && (local._selfId ?? null) === entry.selfId) return [entry.id, local];
+          const newest = upToDate ? { group: local, revision: local._shared.revision } : envelope;
           return [entry.id, attachAccountGroup(local, newest, entry)];
         }));
         const groups = previous.groups.flatMap(group => {
@@ -94,6 +98,8 @@ export default function useAccountSync({ auth, state, setState, paused = false }
           return group._shared && group._account ? [] : [group];
         });
         groups.push(...recoveredGroups.values());
+        if (directory.revision === previous.accountRevision && groups.length === previous.groups.length
+          && groups.every((group, index) => group === previous.groups[index])) return previous;
         return {
           ...previous, groups, accountRevision: directory.revision,
           activeGroupId: groups.some(group => group.id === previous.activeGroupId) ? previous.activeGroupId : groups[0]?.id ?? null,
@@ -117,16 +123,11 @@ export default function useAccountSync({ auth, state, setState, paused = false }
     if (!auth.account) { setStatus('guest'); setError(''); return; }
     const blocked = accessError(auth);
     if (blocked) { setStatus(errorStatus(blocked)); setError(''); return; }
-    void refresh();
-    const interval = globalThis.setInterval(() => { void refresh(); }, 15000);
-    const retry = () => { void refresh(); };
-    globalThis.addEventListener?.('focus', retry);
-    globalThis.addEventListener?.('online', retry);
+    if (paused) return;
+    const stopPolling = pollWhileVisible(refresh, 15000);
     return () => {
       epoch.current++;
-      globalThis.clearInterval(interval);
-      globalThis.removeEventListener?.('focus', retry);
-      globalThis.removeEventListener?.('online', retry);
+      stopPolling();
     };
   }, [auth.account?.id, sessionId, auth.signal, accessStatus, paused, refresh]);
 

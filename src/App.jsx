@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, ArrowRight, Plus, Search, ChevronDown, ChevronRight, X, CheckCheck, Download, Upload, Settings2, LayoutGrid, HelpCircle, Leaf, MoreHorizontal, Utensils, Car, BedDouble, ShoppingBag, Sparkles, ReceiptText, ArrowLeftRight, Trash2, Pencil, ShieldCheck, Coffee, FileJson, CircleCheck, SlidersHorizontal, Share2, Cloud, CloudOff, UserRound, ArrowLeft, Filter, Settings } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, ArrowRight, Plus, Search, ChevronDown, ChevronRight, X, CheckCheck, Download, Upload, Settings2, LayoutGrid, HelpCircle, Leaf, MoreHorizontal, Utensils, Car, BedDouble, ShoppingBag, Sparkles, ReceiptText, ArrowLeftRight, Trash2, Pencil, ShieldCheck, Coffee, CircleCheck, SlidersHorizontal, Share2, Cloud, CloudOff, UserRound, ArrowLeft, Filter, Settings } from 'lucide-react';
 import { calculateBalances, suggestSettlements, formatMoney, parseMoney, validateState, isDate } from './domain.js';
 import GroupForm from './GroupForm.jsx';
 import CustomSelect from './CustomSelect.jsx';
 import Modal from './Modal.jsx';
 import ExpenseForm from './ExpenseForm.jsx';
+import { moneyInput, todayInMonterrey } from './expense-draft.js';
 import useAppNavigation from './useAppNavigation.js';
 import { HomeScreen, SettingsScreen, TransferList } from './Screens.jsx';
 import { ShareDialog, IdentityDialog, JoinDialog } from './Sharing.jsx';
@@ -30,9 +31,6 @@ const CATEGORIES = {
   other: { name: 'Otros', icon: ReceiptText, color: 'mint' },
 };
 const uid = () => globalThis.crypto.randomUUID();
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Monterrey', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const moneyInput = (cents) => (cents / 100).toFixed(2);
-const dateLabel = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' }).replace('.', '');
 const fullDate = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const memberName = (group, id) => group.members.find(m => m.id === id)?.name || t("Integrante");
 
@@ -45,7 +43,7 @@ function PaymentForm({ group: sourceGroup, transfer, onSave, onClose }) {
   const [from, setFrom] = useState(transfer?.from || group.members[0].id);
   const [to, setTo] = useState(transfer?.to || group.members[1].id);
   const [amount, setAmount] = useState(transfer ? moneyInput(transfer.amount) : '');
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(todayInMonterrey);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [draftId] = useState(() => uid());
@@ -58,15 +56,36 @@ function PaymentForm({ group: sourceGroup, transfer, onSave, onClose }) {
     try { await onSave({ id: draftId, from, to, amount: cents, date }); } catch (error) { setError(error.message); } finally { setBusy(false); }
   }
   return <Modal title={t("Registrar un pago")} subtitle={t("Registra un pago que ya se hizo fuera de Splitcount.")} onClose={onClose} closeDisabled={busy}>
-    <form onSubmit={submit} className="form-stack"><div className="form-grid"><label htmlFor="payment-from">{t("Quién pagó")}<CustomSelect id="payment-from" aria-label={t("Quién pagó")} value={from} onChange={setFrom} options={group.members.map(m => ({value:m.id,label:m.name}))} /></label><label htmlFor="payment-to">{t("A quién")}<CustomSelect id="payment-to" aria-label={t("A quién")} value={to} onChange={setTo} options={group.members.map(m => ({value:m.id,label:m.name}))} /></label></div>
-      <div className="amount-field"><span>{group.currency}</span><input autoFocus aria-label={t("Importe del pago")} required inputMode="decimal" value={amount} placeholder="0.00" onChange={e => setAmount(e.target.value)} /></div>
-      <label>{t("Fecha del pago")}<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+    <form onSubmit={submit} className="form-stack" aria-busy={busy}><div className="form-grid"><label htmlFor="payment-from">{t("Quién pagó")}<CustomSelect id="payment-from" disabled={busy} aria-label={t("Quién pagó")} value={from} onChange={setFrom} options={group.members.map(m => ({value:m.id,label:m.name}))} /></label><label htmlFor="payment-to">{t("A quién")}<CustomSelect id="payment-to" disabled={busy} aria-label={t("A quién")} value={to} onChange={setTo} options={group.members.map(m => ({value:m.id,label:m.name}))} /></label></div>
+      <div className="amount-field"><span>{group.currency}</span><input autoFocus aria-label={t("Importe del pago")} required disabled={busy} inputMode="decimal" value={amount} placeholder="0.00" onChange={e => setAmount(e.target.value)} /></div>
+      <label>{t("Fecha del pago")}<input type="date" required disabled={busy} value={date} onChange={e => setDate(e.target.value)} /></label>
       <p className="info-note"><ShieldCheck size={18} />{t("Splitcount lleva el registro. El dinero se transfiere por el medio que ustedes prefieran.")}</p>
       {error && <p role="alert" className="form-error">{t(error)}</p>}
-      <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>{t("Cancelar")}</button><button className="button primary" type="submit" disabled={busy}><CheckCheck size={18} />{busy ? t("Guardando…") : t("Registrar pago")}</button></div>
+      <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>{t("Cancelar")}</button><button className="button primary" type="submit" disabled={busy}><CheckCheck size={18} />{busy ? t("Guardando…") : t("Registrar pago")}</button></div>
     </form>
   </Modal>;
 }
+
+const ExpenseRow = memo(function ExpenseRow({ group, expense, me, dateLabel, onOpen }) {
+  const cat = CATEGORIES[expense.category] || CATEGORIES.other;
+  const Icon = expense.id === 'cafe' ? Coffee : cat.icon;
+  const net = me ? (expense.paidBy === me ? expense.amount : 0) - (expense.shares[me] || 0) : 0;
+  return <button className="expense-row" onClick={() => onOpen(expense)}>
+    <span className={`category-icon ${cat.color}`}><Icon size={21} strokeWidth={1.7} /></span>
+    <span className="expense-info"><strong>{expense.title}</strong><span>
+      <span className="payer">{expense.paidBy === me ? t('Pagaste tú') : t('{name} pagó', { name: memberName(group, expense.paidBy) })}</span>
+      <span className="dot-separator">·</span>{dateLabel(expense.date)}
+    </span></span>
+    <span className="expense-amount"><strong>{formatMoney(expense.amount, group.currency)}</strong>
+      <span className={net > 0 ? 'positive' : net < 0 ? 'negative' : 'muted'}>
+        {net > 0 ? t('te deben {amount}', { amount: formatMoney(net, group.currency) })
+          : net < 0 ? t('debes {amount}', { amount: formatMoney(-net, group.currency) })
+          : me ? t('sin saldo para ti') : t('{count} participantes', { count: expense.participants.length })}
+      </span>
+    </span>
+    <ChevronRight className="row-chevron" size={16} />
+  </button>;
+});
 
 function ExpenseDetail({ group, expense, onClose, onEdit, onDelete }) {
   const cat = CATEGORIES[expense.category] || CATEGORIES.other; const Icon = cat.icon;
@@ -90,12 +109,16 @@ function EmptyState({ onAdd, filtered }) {
 }
 
 export default function App() {
-  useI18n();
   const auth = useGoogleAuth();
   return <AuthContext.Provider value={auth}><Workspace key={workspaceAccess(auth).key} auth={auth} /></AuthContext.Provider>;
 }
 
 function Workspace({ auth }) {
+  const { locale } = useI18n();
+  const dateLabel = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+    return date => formatter.format(new Date(`${date}T12:00:00`)).replace('.', '');
+  }, [locale]);
   const { accountId, canSyncAccount, pendingApproval, groupSyncEnabled, groupSyncSignal } = workspaceAccess(auth);
   const approvalBlocked = !!accountId && !!auth.session && !canSyncAccount;
   const disabledReason = approvalBlocked ? { code: auth.access?.status === 'rejected' ? 'account_rejected' : 'account_pending', message: auth.access?.status === 'rejected' ? t("Esta cuenta no tiene autorización para sincronizar. Puedes seguir usando grupos locales.") : t("Tu cuenta espera aprobación del administrador. Puedes seguir usando grupos locales.") } : undefined;
@@ -124,9 +147,10 @@ function Workspace({ auth }) {
   const [groupMenu, setGroupMenu] = useState(false);
   const importRef = useRef(null);
   const group = state.groups.find(g => g.id === state.activeGroupId) || state.groups[0];
-  const balances = useMemo(() => group ? calculateBalances(group) : {}, [group]);
-  const transfers = useMemo(() => group ? suggestSettlements(group) : [], [group]);
-  const total = group?.expenses.reduce((sum, exp) => sum + exp.amount, 0) || 0;
+  const visibleGroup = screen === 'group' ? group : null;
+  const balances = useMemo(() => visibleGroup ? calculateBalances(visibleGroup) : {}, [visibleGroup]);
+  const transfers = useMemo(() => visibleGroup ? suggestSettlements(visibleGroup) : [], [visibleGroup]);
+  const total = useMemo(() => visibleGroup?.expenses.reduce((sum, exp) => sum + exp.amount, 0) ?? 0, [visibleGroup]);
   const me = group?._shared ? group._selfId : group?.members.find(m => m.id === 'you')?.id || group?.members[0]?.id;
   const myBalance = balances[me] || 0;
   useEffect(() => { setStorageError(!saveWorkspace(state, accountId)); }, [state, accountId]);
@@ -147,7 +171,7 @@ function Workspace({ auth }) {
   const updateGroup = (updated, before = group) => saveGroup(updated, before);
   useEffect(() => { document.documentElement.dataset.theme = theme; saveTheme(theme); }, [theme]);
   const syncLabel = group?._shared ? ({synced:t("Grupo sincronizado"),pending:t("Sincronizando…"),offline:t("Sin conexión"),error:t("No se pudo sincronizar")}[syncStatus] || t("Conectando…")) : storageError ? t("Cambios sin guardar") : t("Guardado en este dispositivo");
-  function openExpenseFor(selected) { openGroup(selected.id); setTab('expenses'); setModal(selected._shared && !selected._selfId ? {type:'identity',afterIdentity:'expense'} : {type:'expense',baseGroup:selected}); }
+  function openExpenseFor(selected) { selectGroup(selected.id); setModal(selected._shared && !selected._selfId ? {type:'identity',afterIdentity:'expense'} : {type:'expense',baseGroup:selected}); }
   function addExpense() { if(screen !== 'group') {setModal(state.groups.length ? {type:'chooseGroup'} : {type:'group'});return;} setModal(group._shared && !group._selfId ? {type:'identity',afterIdentity:'expense'} : {type:'expense',baseGroup:group}); }
   async function chooseIdentity(id) { const chosen=accountId ? await accountSync.chooseIdentity(group,id) : {...group,_selfId:id};if(!accountId)setState(current => ({...current,groups:current.groups.map(item => item.id === group.id ? {...item,_selfId:id} : item)}));setModal(modal?.afterIdentity === 'expense' ? {type:'expense',baseGroup:chosen} : null); }
   async function addIdentity(name) { const id=uid();const saved=await updateGroup({...group,members:[...group.members,{id,name}]});const chosen=accountId ? await accountSync.chooseIdentity(saved,id) : {...saved,_selfId:id};if(!accountId)setState(current => ({...current,groups:current.groups.map(item => item.id === group.id ? {...item,_selfId:id} : item)}));setModal(modal?.afterIdentity === 'expense' ? {type:'expense',baseGroup:chosen} : null); }
@@ -169,7 +193,17 @@ function Workspace({ auth }) {
       setModal({ type: 'import', data: accountId ? data : asGuestWorkspace(data) });
     } catch (error) { setToast(error.message); }
   }
-  const filteredExpenses = useMemo(() => group ? group.expenses.filter(exp => (category === 'all' || exp.category === category) && `${exp.title} ${memberName(group, exp.paidBy)} ${exp.note}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a, b) => sort === 'amount' ? b.amount - a.amount : b.date.localeCompare(a.date)) : [], [group, category, query, sort]);
+  const openDetail = useCallback(expense => setModal({ type: 'detail', expense, baseGroup: group }), [group]);
+  const sortedExpenses = useMemo(() => {
+    if (!visibleGroup || tab !== 'expenses') return [];
+    return [...visibleGroup.expenses].sort((a, b) => sort === 'amount' ? b.amount - a.amount : b.date.localeCompare(a.date));
+  }, [visibleGroup, tab, sort]);
+  const filteredExpenses = useMemo(() => {
+    if (!query && category === 'all') return sortedExpenses;
+    const search = query.toLocaleLowerCase();
+    return sortedExpenses.filter(exp => (category === 'all' || exp.category === category)
+      && (!search || `${exp.title} ${memberName(group, exp.paidBy)} ${exp.note}`.toLocaleLowerCase().includes(search)));
+  }, [sortedExpenses, group, category, query]);
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -205,7 +239,9 @@ function Workspace({ auth }) {
             <><div className="panel-tabs" role="tablist" aria-label={t("Vista del grupo")}>{[['expenses', t("Gastos"), ReceiptText], ['balances', t("Saldos"), ArrowLeftRight]].map(([id, label, Icon]) => <button role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} key={id} onClick={() => setTab(id)}><Icon size={17} />{t(label)}{id === 'expenses' && <span className="tab-count">{group.expenses.length}</span>}</button>)}<span className="tab-filler" /><button className="icon-button export-button" onClick={exportCSV} aria-label={t("Exportar gastos a CSV")}><Download size={18} /></button></div>
               {tab === 'expenses' && <><div className="expense-toolbar"><div className="search-field"><Search size={17} /><input aria-label={t("Buscar gastos")} placeholder={t("Buscar un gasto...")} value={query} onChange={e => setQuery(e.target.value)} />{query && <button className="icon-button" aria-label={t("Limpiar búsqueda")} onClick={() => setQuery('')}><X size={14} /></button>}</div><label className="filter-field desktop-only"><SlidersHorizontal size={15} /><CustomSelect aria-label={t("Filtrar por categoría")} value={category} onChange={setCategory} options={[{value:"all",label:t("Todas las categorías")},...Object.entries(CATEGORIES).map(([value,cat]) => ({value,label:t(cat.name)}))]} /></label><button className="icon-button filter-toggle" aria-label={t("Filtrar y ordenar gastos")} onClick={() => setFiltersOpen(true)}><Filter size={19} />{category !== 'all' && <span className="filter-dot" />}</button></div>
                 <div className="list-heading"><span>{query || category !== 'all' ? t('{count} resultados', { count: filteredExpenses.length }) : t("Todos los gastos")}</span><label className="desktop-only"><CustomSelect aria-label={t("Ordenar gastos")} value={sort} onChange={setSort} options={[{value:"recent",label:t("Más recientes")},{value:"amount",label:t("Mayor importe")}]} /></label></div>
-                {filteredExpenses.length ? <div className="expense-list">{filteredExpenses.map(exp => { const cat = CATEGORIES[exp.category] || CATEGORIES.other; const Icon = exp.id === 'cafe' ? Coffee : cat.icon; const net = (exp.paidBy === me ? exp.amount : 0) - (exp.shares[me] || 0); return <button className="expense-row" key={exp.id} onClick={() => setModal({ type: 'detail', expense: exp, baseGroup: group })}><span className={`category-icon ${cat.color}`}><Icon size={21} strokeWidth={1.7} /></span><span className="expense-info"><strong>{exp.title}</strong><span><span className="payer">{exp.paidBy === me ? t("Pagaste tú") : t('{name} pagó', { name: memberName(group, exp.paidBy) })}</span><span className="dot-separator">·</span>{dateLabel(exp.date)}</span></span><span className="expense-amount"><strong>{formatMoney(exp.amount, group.currency)}</strong><span className={net > 0 ? 'positive' : net < 0 ? 'negative' : 'muted'}>{net > 0 ? t('te deben {amount}', { amount: formatMoney(net, group.currency) }) : net < 0 ? t('debes {amount}', { amount: formatMoney(-net, group.currency) }) : me ? t("sin saldo para ti") : t('{count} participantes', { count: exp.participants.length })}</span></span><ChevronRight className="row-chevron" size={16} /></button>; })}</div> : <EmptyState onAdd={addExpense} filtered={!!query || category !== 'all'} />}
+                {filteredExpenses.length ? <div className="expense-list">{filteredExpenses.map(exp =>
+                  <ExpenseRow key={exp.id} expense={exp} group={group} me={me} dateLabel={dateLabel} onOpen={openDetail} />
+                )}</div> : <EmptyState onAdd={addExpense} filtered={!!query || category !== 'all'} />}
                 {!!filteredExpenses.length && <div className="list-footer"><span>{query || category !== 'all' ? t("Total filtrado") : t("Todos los gastos registrados.")}</span>{query || category !== 'all' ? <strong>{formatMoney(filteredExpenses.reduce((sum, exp) => sum + exp.amount, 0), group.currency)}</strong> : <span className="footer-check"><CheckCheck size={15} />{group.expenses.length} {group.expenses.length === 1 ? t("gasto") : t("gastos")}</span>}</div>}
               </>}
               {tab === 'balances' && <div className="tab-content"><div className="mobile-settlements"><TransferList group={group} transfers={transfers} onPayment={transfer => setModal({type:'payment',transfer,baseGroup:group})} /></div><div className="section-title"><div><h3>{t("Así van las cuentas")}</h3><p>{t("Lo que cada persona recibe o debe al grupo.")}</p></div><button className="button secondary small-button" onClick={() => setModal({ type: 'payment', baseGroup:group })}><Plus size={15} />{t("Pago")}</button></div><div className="balances-list">{group.members.map((m, i) => <div className="member-balance" key={m.id}><Avatar member={m} index={i} /><div><strong>{m.name}</strong><small>{balances[m.id] > 0 ? t("Recibe del grupo") : balances[m.id] < 0 ? t("Debe al grupo") : t("Está al día")}</small></div><strong className={balances[m.id] > 0 ? 'positive' : balances[m.id] < 0 ? 'negative' : ''}>{balances[m.id] > 0 ? '+' : balances[m.id] < 0 ? '−' : ''}{formatMoney(Math.abs(balances[m.id]), group.currency)}</strong></div>)}</div>
@@ -240,7 +276,6 @@ function Workspace({ auth }) {
     {modal?.type === 'deletePayment' && <ConfirmDialog title={t("¿Eliminar este pago?")} message={t("Los balances volverán a incluir el importe de este pago.")} onClose={() => setModal(null)} onConfirm={async () => { await updateGroup({ ...group, settlements: group.settlements.filter(p => p.id !== modal.payment.id) }); setModal(null); setToast(t("Pago eliminado.")); }} />}
     {modal?.type === 'import' && <ConfirmDialog title={t("Tu respaldo está listo.")} message={accountId ? t('Se añadirán {shared} grupos compartidos a tu cuenta y {local} locales a este navegador, sin borrar los existentes. Los compartidos cuentan dentro del límite de 6; los locales son ilimitados. Si falla una incorporación, las anteriores se conservan.', { shared: modal.data.groups.filter(item => item._shared).length, local: modal.data.groups.filter(item => !item._shared).length }) : t('Se importarán {count} grupos. Esto reemplazará los datos actuales de este dispositivo. Descarga un respaldo primero si quieres conservarlos.', { count: modal.data.groups.length })} label={accountId ? t("Añadir a mi cuenta") : t("Importar respaldo")} onClose={() => setModal(null)} onConfirm={async () => { if(accountId) {await accountSync.restoreBackup(modal.data.groups);} else {assertSharedGroupCapacity([],modal.data.groups.filter(item => item._shared).map(item => item.id));setState(modal.data);}navigate('groups',{replace:true});setTab('expenses'); setQuery(''); setCategory('all'); setModal(null); setToast(t("Respaldo importado. Todo en su lugar.")); }} />}
     {modal?.type === 'accountImport' && <AccountImportDialog groups={modal.groups} sharedCount={countSharedGroups(state.groups)} onClose={() => setModal(null)} onImport={async groups => {await accountSync.incorporate(groups);setModal(null);setToast(t("Grupos añadidos a tu cuenta."));}} />}
-    {modal?.type === 'data' && <Modal title={t("Tus planes, a salvo.")} subtitle={t("Tus datos son tuyos. Guárdalos y llévalos contigo.")} onClose={() => setModal(null)}><div className="data-options"><button onClick={exportJSON}><span className="category-icon mint"><FileJson size={22} /></span><span><strong>{t("Descargar un respaldo")}</strong><small>{t("Todos tus grupos, gastos y pagos en JSON")}</small></span><Download size={19} /></button><button onClick={() => { setModal(null); importRef.current.click(); }}><span className="category-icon lavender"><Upload size={22} /></span><span><strong>{t("Importar un respaldo")}</strong><small>{t("Recupera tus datos en este dispositivo")}</small></span><ChevronRight size={19} /></button></div><p className="info-note"><ShieldCheck size={19} />{t("Los grupos compartidos se guardan en línea y se sincronizan. Los grupos locales permanecen en este navegador. Tu respaldo JSON incluye los enlaces privados: guárdalo solo donde tú puedas acceder.")}</p><div className="data-stats"><span><strong>{state.groups.length}</strong>{" "}{t("grupos")}</span><span><strong>{state.groups.reduce((sum, g) => sum + g.expenses.length, 0)}</strong>{" "}{t("gastos")}</span><span><strong>{state.groups.reduce((sum, g) => sum + g.settlements.length, 0)}</strong>{" "}{t("pagos")}</span></div></Modal>}
     {modal?.type === 'help' && <Modal title={t("Compartir, así de fácil.")} subtitle={t("Tres pasos para que las cuentas no se interpongan.")} onClose={() => setModal(null)}><div className="help-steps">{[[t("Armen el grupo"), t("Ponle nombre al plan y añade a las personas que lo comparten.")], [t("Anoten los gastos"), t("Elige quién pagó y reparte por igual o con importes exactos.")], [t("Queden a mano"), t("Splitcount calcula quién debe a quién. Registren los pagos que hagan por fuera.")]].map(([title, text]) => <div key={title}><div><h3>{t(title)}</h3><p>{t(text)}</p></div></div>)}</div><p className="info-note"><ShieldCheck size={19} />{t("Usa Compartir para activar la sincronización de un grupo e invitar por enlace. Cada persona elige su nombre para ver su saldo. Tu espacio empieza vacío: tú eliges los grupos y los gastos que añades.")}</p><button className="button primary full-width" onClick={() => setModal(null)}>{t("Vamos al plan")}<ArrowRight size={17} /></button></Modal>}
   </div>;
 }

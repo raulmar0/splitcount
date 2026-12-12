@@ -551,6 +551,36 @@ test('same account recovers groups and identity on two devices; concurrent expen
   assert.equal((await fetchSharedGroup(created._shared)).group.expenses.length, 2);
 });
 
+test('account refresh skips unchanged cache writes but still detects edits to an inactive group', async () => {
+  const service = cloud(), app = await mount(service.auth());
+  await act(async () => { await app.current.account.createGroup(local()); await app.current.account.createGroup(local()); });
+  const before = app.current.state;
+  const [active, other] = before.groups;
+  await act(async () => app.current.account.refresh());
+  assert.equal(app.current.state, before);
+
+  await commitSharedGroup(other, { ...other, expenses: [expense('remote')] });
+  await act(async () => app.current.account.refresh());
+  assert.equal(app.current.state.accountRevision, before.accountRevision);
+  assert.equal(app.current.state.groups[0], active);
+  assert.deepEqual(app.current.state.groups[1].expenses, [expense('remote')]);
+});
+
+test('opening a form before the directory arrives defers ledger downloads until it closes', async () => {
+  const service = cloud(), auth = service.auth(), app = await mount(auth);
+  await act(async () => app.current.account.createGroup(local()));
+  const request = auth.request, fetcher = globalThis.fetch, gate = defer();
+  auth.request = async path => { await gate.promise; return request(path); };
+  let reads = 0, refresh;
+  globalThis.fetch = (...args) => { reads++; return fetcher(...args); };
+  await act(async () => { refresh = app.current.account.refresh(); app.current.setPaused(true); });
+  await act(async () => { gate.resolve(); await refresh; });
+  assert.equal(reads, 0);
+  await act(async () => app.current.setPaused(false));
+  await act(async () => { await settle(); });
+  assert.equal(reads, 1);
+});
+
 test('recovery is all-or-nothing on ledger failure and can retry without losing a newer cache', async () => {
   const service = cloud();
   const a = await mount(service.auth());

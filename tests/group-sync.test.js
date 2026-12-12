@@ -10,7 +10,7 @@ const roots = new Set();
 const browserGlobals = [
   'IS_REACT_ACT_ENVIRONMENT', 'addEventListener', 'removeEventListener',
   'setInterval', 'clearInterval', 'navigator', 'location', 'history',
-  'lastHistoryPath', 'fetch',
+  'lastHistoryPath', 'fetch', 'document',
 ];
 const originalGlobals = new Map(browserGlobals.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 const originalConsoleError = console.error;
@@ -270,6 +270,27 @@ test('focus and interval share one in-flight read; cleanup removes event handler
   app.events.dispatchEvent(new Event('focus'));
   app.events.dispatchEvent(new Event('online'));
   assert.equal(requests, 1);
+});
+
+test('a hidden tab skips automatic reads and catches up as soon as it becomes visible', async () => {
+  const page = globalThis.document = new EventTarget();
+  let requests = 0;
+  globalThis.fetch = async () => response(envelope(shared(), ++requests));
+  const app = await mount([shared()]);
+  assert.equal(requests, 1);
+  page.hidden = true;
+  await act(async () => {
+    page.dispatchEvent(new Event('visibilitychange'));
+    app.events.dispatchEvent(new Event('online'));
+    for (const tick of app.intervals.values()) tick();
+  });
+  assert.equal(requests, 1);
+  page.hidden = false;
+  await act(async () => page.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(latest.state.groups[0]._shared.revision, 2);
+  await app.close();
+  page.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(requests, 2);
 });
 
 test('malformed invitation opens a recoverable error and keeps all local groups', async () => {
