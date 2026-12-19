@@ -1,10 +1,13 @@
 import { applyChanges, canonicalizeGroup, MAX_GROUP_BYTES, SyncConflictError, SyncValidationError } from '../../src/sync-protocol.js';
 import { authenticateGoogleRequest, GoogleAuthError } from './google-auth.js';
 import { isAdminUser } from './access-store.js';
+import { decodeCard, inviteResponse } from './invite.js';
 
 const VERSION = '1.0.0';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
-const GROUP_PATH = /^\/groups\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/;
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const GROUP_PATH = new RegExp(`^/groups/(${UUID})(/preview)?$`);
+const INVITE_PATH = new RegExp(`^/i/(${UUID})/(${UUID})(\\.jpg)?$`);
 const HASH = /^[0-9a-f]{64}$/;
 
 export class HttpError extends Error {
@@ -114,10 +117,27 @@ export class GroupStore {
       await this.storage.put('record', { group, tokenHash: payload.tokenHash, revision: 1 });
       return json({ group, revision: 1 }, 201);
     }
+    const invite = INVITE_PATH.exec(path);
+    if (invite) {
+      const card = await this.storage.get('preview');
+      return inviteResponse(request, card?.key === invite[2] ? card : null, invite[3]);
+    }
     const token = tokenFromRequest(request);
     const record = await this.storage.get('record');
     if (!record) throw new HttpError(404, 'not_found', 'No se encontró este grupo.');
     if (!sameHash(record.tokenHash, await hashToken(token))) throw new HttpError(401, 'unauthorized', 'El enlace compartido no es válido.');
+    if (request.method === 'POST' && path.endsWith('/preview')) {
+      const payload = await readJson(request);
+      if (payload?.revision !== record.revision) throw new HttpError(409, 'stale_preview', 'El grupo ha cambiado.');
+      const image = decodeCard(payload.image);
+      if (!image) throw new HttpError(400, 'invalid_preview', 'La imagen no es válida.');
+      const existing = await this.storage.get('preview');
+      if (existing) return json({ key: existing.key });
+      const key = crypto.randomUUID();
+      const { name, members } = record.group;
+      await this.storage.put('preview', { key, image, name, names: members.map(member => member.name) });
+      return json({ key });
+    }
     if (request.method === 'GET') return json({ group: record.group, revision: record.revision });
     if (request.method !== 'PATCH') throw new HttpError(404, 'not_found', 'No se encontró esta ruta.');
     const payload = await readJson(request);
@@ -126,6 +146,11 @@ export class GroupStore {
     catch (error) {
       if (error instanceof SyncConflictError) return json({ error: 'conflict', message: error.message, group: record.group, revision: record.revision }, 409);
       throw error;
+    }
+    // Retire the old card before publishing changed names. Financial edits leave it intact.
+    if (group.name !== record.group.name || group.members.length !== record.group.members.length
+      || group.members.some((member, i) => member.name !== record.group.members[i].name)) {
+      await this.storage.delete('preview');
     }
     const revision = record.revision + 1;
     await this.storage.put('record', { group, tokenHash: record.tokenHash, revision });
@@ -200,8 +225,13 @@ export async function handleRequest(request, env) {
       const created = await response.json();
       return withCors(json({ ...created, token }, 201), origin);
     }
+    const invite = INVITE_PATH.exec(path);
+    if (invite && ['GET', 'HEAD'].includes(request.method)) {
+      const stub = env.GROUPS.get(env.GROUPS.idFromName(invite[1]));
+      return withCors(await stub.fetch(request), origin);
+    }
     const match = GROUP_PATH.exec(path);
-    if (match && ['GET', 'PATCH'].includes(request.method)) {
+    if (match && (match[2] ? request.method === 'POST' : ['GET', 'PATCH'].includes(request.method))) {
       tokenFromRequest(request); // Reject malformed authorization before allocating an object.
       const stub = env.GROUPS.get(env.GROUPS.idFromName(match[1]));
       return withCors(await stub.fetch(request), origin);

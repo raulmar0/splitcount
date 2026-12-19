@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { GroupStore, handleRequest } from '../sync-server/src/service.js';
 import { diffGroups } from '../src/sync-protocol.js';
+import { parseInvite, publishInvite } from '../src/sync.js';
 
 const ORIGIN = 'https://raulmar0.github.io';
 const URL_BASE = 'https://sync.example';
@@ -24,6 +26,7 @@ function service() {
         const storage = {
           async get(key) { await new Promise(resolve => setTimeout(resolve, 1)); return structuredClone(data.get(key)); },
           async put(key, value) { await new Promise(resolve => setTimeout(resolve, 1)); data.set(key, structuredClone(value)); },
+          async delete(key) { return data.delete(key); },
         };
         objects.set(id, { data, storage, instance: new GroupStore(storage) });
       }
@@ -32,6 +35,7 @@ function service() {
   } };
   return {
     objects,
+    fetcher: (url, options) => handleRequest(new Request(url, options), env),
     async request(path, { method = 'GET', body, token, origin = ORIGIN, headers = {} } = {}) {
       const requestHeaders = new Headers(headers);
       if (origin !== null) requestHeaders.set('Origin', origin);
@@ -77,6 +81,66 @@ test('every read and patch requires the correct token, and unknown groups reveal
   const missing = await api.request('/groups/48c650b9-6594-4394-8214-cd8ec9010a11', { token: created.token });
   assert.equal(missing.response.status, 404);
   assert.equal(missing.data.group, undefined);
+});
+
+test('an invitation unfurls only the escaped names and JPEG, keeping edit access in the fragment', async () => {
+  const api = service();
+  const { data: { group: ledger, token, revision } } = await api.create({
+    ...group(), name: 'Viaje "a" <Oaxaca>', description: 'private itinerary', expenses: [expense('reservation')],
+    members: [{ id: 'ana', name: 'Ana & José' }, { id: 'bea', name: 'Bea</title>' }],
+  });
+  const id = ledger.id;
+  const jpeg = await readFile(new URL('../public/brand/invite.jpg', import.meta.url));
+  const link = new URL(await publishInvite({ id, token, revision }, jpeg.toString('base64'), { base: URL_BASE, fetcher: api.fetcher }));
+  assert.deepEqual(parseInvite(link.hash), { id, token });
+  link.hash = '';
+  assert.equal(link.href.includes(token), false);
+  const page = await api.fetcher(link);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(page.headers.get('x-robots-tag'), /noindex/);
+  const html = await page.text();
+  assert.match(html, /Viaje &quot;a&quot; &lt;Oaxaca&gt; · Splitcount/);
+  assert.match(html, /Ana &amp; José · Bea&lt;\/title&gt;/);
+  assert.doesNotMatch(html, /itinerary|reservation|Cena|amount|MXN|tokenHash|<Oaxaca>/);
+  assert.ok(!html.includes(token));
+  const image = html.match(/property="og:image" content="([^"]+)"/)[1];
+  assert.equal(image, link.href + '.jpg');
+  const response = await api.fetcher(image);
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), jpeg);
+  const unknown = `${URL_BASE}/i/${id}/${crypto.randomUUID()}`;
+  assert.doesNotMatch(await (await api.fetcher(unknown)).text(), /Oaxaca|José/);
+  assert.equal((await api.fetcher(`${unknown}.jpg`)).status, 404);
+  assert.equal((await api.request(`/groups/${id}`, { token: link.pathname.split('/').at(-1) })).response.status, 401);
+});
+
+test('only a current authenticated share can publish a card; only changed names retire it', async () => {
+  const api = service();
+  const { data: { group: ledger, token } } = await api.create();
+  const path = `/groups/${ledger.id}`;
+  const image = await readFile(new URL('../public/brand/invite.jpg', import.meta.url), 'base64');
+  const publish = (revision, options) => api.request(`${path}/preview`, { method: 'POST', token, body: { revision, image }, ...options });
+  assert.equal((await publish(1, { token: 'a'.repeat(43) })).response.status, 401);
+  assert.equal((await publish(1, { body: { revision: 1, image: btoa('<html>') } })).response.status, 400);
+  const { data: { key } } = await publish(1);
+  const page = `${URL_BASE}/i/${ledger.id}/${key}`;
+  const patch = (before, after) => api.request(path, { method: 'PATCH', token, body: { changes: diffGroups(before, after) } });
+  const paid = { ...ledger, expenses: [expense('dinner')] };
+  await patch(ledger, paid);
+  assert.equal((await publish(2)).data.key, key);
+  const added = { ...paid, members: [...paid.members, { id: 'car', name: 'Carla' }] };
+  await patch(paid, added);
+  assert.equal((await publish(2)).response.status, 409);
+  assert.equal((await api.fetcher(`${page}.jpg`)).status, 404);
+  const old = await (await api.fetcher(page)).text();
+  assert.doesNotMatch(old, /Oaxaca|Carla/);
+  assert.match(old, /location\.hash/);
+  const fresh = (await publish(3)).data.key;
+  assert.notEqual(fresh, key);
+  const latest = `${URL_BASE}/i/${ledger.id}/${fresh}`;
+  assert.match(await (await api.fetcher(latest)).text(), /Ana · Bea · Carla/);
+  await patch(added, { ...added, name: 'Otro destino' });
+  assert.equal((await api.fetcher(`${latest}.jpg`)).status, 404);
 });
 
 test('simultaneous patches from one base preserve both new expenses and survive object recreation', async () => {

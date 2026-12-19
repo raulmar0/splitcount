@@ -68,7 +68,11 @@ function cloud() {
   const store = (map, id, make) => {
     if (!map.has(id)) {
       const data = new Map();
-      const storage = { async get(key) { return structuredClone(data.get(key)); }, async put(key, value) { data.set(key, structuredClone(value)); } };
+      const storage = {
+        async get(key) { return structuredClone(data.get(key)); },
+        async put(key, value) { data.set(key, structuredClone(value)); },
+        async delete(key) { return data.delete(key); },
+      };
       map.set(id, make(storage));
     }
     return map.get(id);

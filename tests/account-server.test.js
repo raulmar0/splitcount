@@ -43,6 +43,7 @@ function service() {
         const storage = {
           async get(key) { await new Promise(resolve => setTimeout(resolve, 0)); return structuredClone(data.get(key)); },
           async put(key, value) { await new Promise(resolve => setTimeout(resolve, 0)); data.set(key, structuredClone(value)); },
+          async delete(key) { return data.delete(key); },
         };
         objects.set(id, { data, storage, instance: factory(storage) });
       }

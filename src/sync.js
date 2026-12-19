@@ -48,6 +48,15 @@ export function buildInviteLink(capability, base = globalThis.location?.href) {
   return url.href;
 }
 
+export async function publishInvite(capability, image, { base = SYNC_API, ...options } = {}) {
+  const { id, token, revision } = capability;
+  const { key } = await request(`/groups/${id}/preview`, {
+    ...options, base, method: 'POST', token, body: { revision, image },
+  });
+  if (!ID.test(key)) throw new SyncError('El enlace del grupo no es válido.');
+  return buildInviteLink(capability, `${base.replace(/\/$/, '')}/i/${id}/${key}`);
+}
+
 function validEnvelope(envelope, id) {
   return !!envelope && envelope.group?.id === id && Number.isSafeInteger(envelope.revision) && envelope.revision >= 1
     && validateState({ version: 1, activeGroupId: id, groups: [envelope.group] });

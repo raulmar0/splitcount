@@ -38,13 +38,15 @@ Official configuration documentation: <https://developers.cloudflare.com/cf/proj
 
 ## HTTP API
 
-Every response is JSON, except empty OPTIONS responses, and sends `Cache-Control: no-store`. A browser origin must be exactly `https://splitcount.raulmar.com` or `https://raulmar0.github.io`, or HTTP/HTTPS localhost or `127.0.0.1` with an optional port. Requests without an Origin header are accepted with the same authorization rules. Allowed CORS headers are Content-Type and Authorization; supported methods are GET, POST, PATCH, DELETE and OPTIONS.
+Responses use `Cache-Control: no-store` and JSON, except the HTML/JPEG invitation previews and empty OPTIONS responses. A browser origin must be exactly `https://splitcount.raulmar.com` or `https://raulmar0.github.io`, or HTTP/HTTPS localhost or `127.0.0.1` with an optional port. Requests without an Origin header are accepted with the same authorization rules. Allowed CORS headers are Content-Type and Authorization; supported methods are GET, POST, PATCH, DELETE and OPTIONS.
 
 - `GET /health`: `{ "service": "entre-sync", "version": "1.0.0" }`.
 - `GET /auth/me`, `Authorization: Bearer <Google ID token>`: verifies Google's RS256 signature with cached, rotating public JWKS, issuer, the configured client audience, issue time, expiry, stable subject and verified email. Returns `{ "user": { "id": sub, "name": name, "email": email }, "expiresAt": milliseconds }`. Invalid credentials return 401; missing configuration or unavailable Google verification returns 503. This route does not allocate group storage, persist tokens or issue session cookies.
 - `POST /groups`, JSON `{ "group": group }`: creates a new UUID identity and returns HTTP 201 `{ "group": canonicalGroup, "revision": 1, "token": secret }`. Local group IDs are replaced. The random secret is 32 bytes encoded as 43 base64url characters. Only its SHA-256 hash is persisted.
 - `GET /groups/:uuid`, `Authorization: Bearer <secret>`: returns `{ "group": group, "revision": number }`.
 - `PATCH /groups/:uuid`, same authorization, JSON `{ "changes": [...] }`: atomically validates, merges and persists changes; returns `{ "group": group, "revision": number }`. Each accepted patch increments the revision, including safe retries.
+- `POST /groups/:uuid/preview`, same authorization, JSON `{ revision, image }`: accepts a browser-rendered 1200×630 JPEG in base64 within the existing 256 KiB request limit. Returns `{ key }` or `409 stale_preview` for an outdated revision. Each ledger keeps one card outside the financial record. A change to the group name or member names retires it without changing existing edit permissions.
+- `GET` or `HEAD /i/:uuid/:key` and `/i/:uuid/:key.jpg`: the random preview key grants access only to the card and its name metadata. The HTML forwards the original fragment to the app in the browser. Retired pages still forward invitations but show generic metadata; retired images return 404.
 
 Missing or incorrect authorization returns 401. Unknown valid UUIDs return 404. A conflict returns HTTP 409 `{ "error": "conflict", "message": "…", "group": latestGroup, "revision": latestRevision }`. Validation returns 400, oversized requests 413, unsupported content types 415, and disallowed browser origins 403. Other errors use `{ "error": code, "message": safeMessage }`; internal errors reveal no storage details.
 

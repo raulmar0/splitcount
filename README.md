@@ -96,7 +96,9 @@ Para publicar esta función, despliega primero el Worker con el export **AccessR
 
 El nombre visible es Splitcount; antes se llamó Buenpar y Entre. El repositorio es `raulmar0/splitcount` y la aplicación se publica en `https://splitcount.raulmar.com/`. La dirección anterior `https://raulmar0.github.io/splitcount/` redirige al dominio nuevo. Se conservan el formato de invitación y el servicio `entre-sync`. Las claves `entre-state-v1` y `entre-theme-v1` permanecen iguales para recuperar los grupos y la apariencia guardados en el mismo origen. El historial del navegador conserva su propiedad interna `buenpar` para restaurar la pantalla y mantener el comportamiento de Atrás. Los respaldos válidos anteriores siguen siendo compatibles; el cambio de identidad no requiere migración del backend.
 
-Las nuevas invitaciones usan la raíz de `https://splitcount.raulmar.com/`. Para abrir una invitación anterior, cambia únicamente `/entre-app/` por `/splitcount/` y conserva completo el fragmento `#grupo=…`; su clave de acceso sigue siendo válida.
+Las invitaciones con vista previa pasan por `https://entre-sync.raulhdz40.workers.dev/i/…` y abren `https://splitcount.raulmar.com/`. La vista previa incluye el nombre del grupo y de sus integrantes. Las apps de mensajería pueden conservar esa imagen. Si cambian los nombres, vuelve a copiar el enlace desde **Compartir** para obtener una tarjeta nueva. Los enlaces anteriores siguen abriendo el grupo.
+
+Si no se puede preparar la imagen, Splitcount genera el enlace directo de siempre. Para abrir una invitación de `/entre-app/`, cambia únicamente esa ruta por `/splitcount/` y conserva completo el fragmento `#grupo=…`.
 
 ## Recuperar datos al cambiar de dominio
 

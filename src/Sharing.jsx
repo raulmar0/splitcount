@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Link2, Share2, Users, ArrowRight, RefreshCw, MessageCircle, Smartphone, Mail } from 'lucide-react';
 import Modal from './Modal.jsx';
-import { buildInviteLink } from './sync.js';
+import { buildInviteLink, publishInvite } from './sync.js';
+import { inviteImage } from './invite-image.js';
 import { sharedGroupLimit, sharedGroupLimitMessage } from './group-limits.js';
 import CustomSelect from './CustomSelect.jsx';
 import { invitationHref } from './invitations.js';
@@ -28,6 +29,7 @@ function InviteComposer({ group, selfId, link, inviteMemberIds = [] }) {
   if (!recipients.length) return null;
   function prepare(event) {
     event.preventDefault();
+    if (!link) return;
     const href = invitationHref(channel, contact, { groupName: group.name, memberName: member.name, link, message: t('Hola, {name}. Te invito a “{group}” en Splitcount para compartir gastos y llevar las cuentas juntos. Entra y elige tu nombre: {link}', { name: member.name, group: group.name, link }), subject: t('Te invito a {group} en Splitcount', { group: group.name }) });
     if (!href) return setError(channel === 'email' ? 'Escribe un correo válido, como persona@ejemplo.com.' : 'Escribe un número con código de país, como +52 81 1234 5678.');
     setError('');
@@ -44,7 +46,7 @@ function InviteComposer({ group, selfId, link, inviteMemberIds = [] }) {
     <label>{t(channel === 'email' ? 'Correo electrónico' : 'Número de teléfono')}<input key={contactKey} type={channel === 'email' ? 'email' : 'tel'} inputMode={channel === 'email' ? 'email' : 'tel'} autoComplete="off" maxLength={channel === 'email' ? 254 : 30} placeholder={channel === 'email' ? 'persona@ejemplo.com' : '+52 81 1234 5678'} value={contact} aria-invalid={!!error} aria-describedby="invite-contact-hint" onChange={event => { setContacts(current => ({ ...current, [contactKey]: event.target.value })); setError(''); setPrepared(''); }} /></label>
     <p id="invite-contact-hint" className="field-hint">{t(channel === 'email' ? 'Se abrirá un correo con el enlace listo para enviar.' : 'Incluye + y el código de país. El número solo se usa para abrir la invitación.')}</p>
     {error && <p className="form-error" role="alert">{t(error)}</p>}
-    <button className="button primary full-width" type="submit"><chosenChannel.icon size={18} />{t(channel === 'email' ? 'Abrir correo' : channel === 'sms' ? 'Abrir mensajes' : 'Abrir WhatsApp')}<ArrowRight size={17} /></button>
+    <button className="button primary full-width" type="submit" disabled={!link}><chosenChannel.icon size={18} />{t(channel === 'email' ? 'Abrir correo' : channel === 'sms' ? 'Abrir mensajes' : 'Abrir WhatsApp')}<ArrowRight size={17} /></button>
     <p className="field-hint">{t('Tú confirmas el envío en la aplicación que se abra. Puedes volver e invitar a otra persona.')}</p>
     {prepared && <p className="invite-prepared" role="status"><Check size={17} />{prepared}</p>}
   </form>;
@@ -58,7 +60,29 @@ export function ShareDialog({ group, onShare, onClose, sharedCount = 0, signedIn
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const link = group._shared ? buildInviteLink(group._shared) : '';
+  const [link, setLink] = useState('');
+  useEffect(() => {
+    if (!group._shared) return;
+    setCopied(false);
+    if (blockedReason || navigator.onLine === false) {
+      setLink(buildInviteLink(group._shared));
+      return;
+    }
+    setLink('');
+    const controller = new AbortController();
+    const { signal } = controller;
+    // Keep the original invitation usable offline or if the card takes too long.
+    function fallback() {
+      if (!signal.aborted) setLink(buildInviteLink(group._shared));
+      controller.abort();
+    }
+    const timer = setTimeout(fallback, 4000);
+    inviteImage(group)
+      .then(image => publishInvite(group._shared, image, { signal }))
+      .then(url => { if (!signal.aborted) setLink(url); }, fallback)
+      .finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [group, blockedReason]);
   const atLimit = !group._shared && !alreadyRegistered && sharedCount >= sharedGroupLimit(signedIn);
   async function share(event) {
     event.preventDefault();
@@ -73,9 +97,9 @@ export function ShareDialog({ group, onShare, onClose, sharedCount = 0, signedIn
   }
   return <Modal title={t(inviteMemberIds.length ? 'Invita a tu grupo' : group._shared ? 'Comparte el grupo' : 'Compartir grupo')} subtitle={group.name} onClose={onClose} closeDisabled={busy}>
     {group._shared ? <div className="form-stack share-form">
-      <p className="share-intro">{t('Cada persona abre la invitación y elige su nombre. Los gastos y balances se actualizan para todo el grupo.')}</p>
+      <p className="share-intro">{t('Cada persona elige su nombre al entrar. La vista previa del enlace puede mostrar el nombre del grupo y de sus integrantes.')}</p>
       <InviteComposer key={group.id} group={group} selfId={selfId} link={link} inviteMemberIds={inviteMemberIds} />
-      <div className="invite-link-section"><span className="invite-or">{t('O comparte el enlace')}</span><label>{t('Enlace de invitación')}<div className="share-link-field"><input aria-label={t('Enlace de invitación')} readOnly value={link} onFocus={event => event.target.select()} /><button className="button secondary" onClick={copy}>{copied ? <Check size={17} /> : <Copy size={17} />}{t(copied ? 'Copiado' : 'Copiar')}</button></div></label></div>
+      <div className="invite-link-section"><span className="invite-or">{t('O comparte el enlace')}</span><label>{t('Enlace de invitación')}<div className="share-link-field"><input aria-label={t('Enlace de invitación')} readOnly value={link} placeholder={t('Preparando enlace…')} onFocus={event => event.target.select()} /><button className="button secondary" disabled={!link} onClick={copy}>{copied ? <Check size={17} /> : <Copy size={17} />}{t(copied ? 'Copiado' : 'Copiar')}</button></div></label></div>
       <p className="share-permission"><Users size={18} />{t('Cualquier persona con este enlace puede ver y editar el grupo. Compártelo solo con quienes participan.')}</p>
       <div className="share-settings"><span className="shared-badge"><span />{t('Sincronización activada')}</span><span>{t('{count} integrantes', { count: group.members.length })}</span></div>
       {error && <p className="form-error" role="alert">{t(error)}</p>}
