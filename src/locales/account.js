@@ -270,11 +270,26 @@ export default {
     "Com uma conta aprovada, recupere seus grupos em outros dispositivos. Os grupos locais só são adicionados quando você os escolhe.",
     "Con un account approvato puoi recuperare i gruppi su altri dispositivi. I gruppi locali vengono aggiunti solo quando li scegli."
   ],
-  "Al recargar o vencer la sesión, vuelve a entrar. Los enlaces de invitación conservan sus permisos.": [
-    "Sign in again after reloading or session expiry. Invitation links keep their permissions.",
-    "Reconnectez-vous après le rechargement ou l'expiration de la session. Les liens d'invitation conservent leurs droits.",
-    "Entre novamente após recarregar ou quando a sessão expirar. Os links de convite mantêm suas permissões.",
-    "Accedi di nuovo dopo un ricaricamento o la scadenza della sessione. I link di invito mantengono le autorizzazioni."
+  'Sin sesión': ['Signed out', 'Non connecté', 'Sem sessão', 'Disconnesso'],
+  'Recuperar sesión': ['Restore session', 'Rétablir la session', 'Recuperar sessão', 'Ripristina sessione'],
+  'Continuar como invitado': ['Continue as guest', 'Continuer en tant qu’invité', 'Continuar como visitante', 'Continua come ospite'],
+  'No pudimos comprobar tu sesión. Revisa tu conexión.': [
+    'We couldn’t verify your session. Check your connection.',
+    'Impossible de vérifier votre session. Vérifiez votre connexion.',
+    'Não foi possível verificar sua sessão. Confira sua conexão.',
+    'Impossibile verificare la sessione. Controlla la connessione.'
+  ],
+  'La sesión se mantiene hasta 30 días en este dispositivo.': [
+    'You stay signed in on this device for up to 30 days.',
+    'La session reste active jusqu’à 30 jours sur cet appareil.',
+    'A sessão fica ativa por até 30 dias neste dispositivo.',
+    'La sessione resta attiva fino a 30 giorni su questo dispositivo.'
+  ],
+  'Este navegador no pudo recordar tu sesión. Tendrás que volver a entrar al recargar.': [
+    'This browser couldn’t remember your session. Sign in again after reloading.',
+    'Ce navigateur n’a pas pu mémoriser votre session. Reconnectez-vous après le rechargement.',
+    'Este navegador não conseguiu lembrar sua sessão. Entre novamente após recarregar.',
+    'Questo browser non ha potuto memorizzare la sessione. Accedi di nuovo dopo aver ricaricato la pagina.'
   ],
   "Verificando tu cuenta…": [
     "Verifying your account…",
@@ -773,12 +788,6 @@ export default {
     "Google n'a pas renvoyé d'identifiants valides. Reconnectez-vous.",
     "O Google não retornou uma credencial válida. Entre novamente.",
     "Google non ha restituito credenziali valide. Accedi di nuovo."
-  ],
-  "No pudimos verificar tu cuenta. Comprueba tu conexión y vuelve a iniciar sesión.": [
-    "We couldn't verify your account. Check your connection and sign in again.",
-    "Impossible de vérifier votre compte. Vérifiez votre connexion et reconnectez-vous.",
-    "Não foi possível verificar sua conta. Verifique sua conexão e entre novamente.",
-    "Impossibile verificare l'account. Controlla la connessione e accedi di nuovo."
   ],
   "Tu acceso con Google no es válido o ya venció. Vuelve a iniciar sesión.": [
     "Your Google sign-in is invalid or expired. Sign in again.",

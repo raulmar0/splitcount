@@ -2,7 +2,7 @@ import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import Renderer from 'react-test-renderer';
-import { loadGoogleIdentity, verifyGoogleCredential } from '../src/google-auth.js';
+import { loadGoogleIdentity, SESSION_KEY, verifyGoogleCredential } from '../src/google-auth.js';
 import useGoogleAuth from '../src/useGoogleAuth.js';
 import { GOOGLE_CLIENT_ID } from '../src/google-config.js';
 
@@ -87,6 +87,106 @@ async function mount() {
   assert.equal(initialized, 1);
   return { get auth() { return auth; }, signIn: () => callback({ credential: 'test-credential' }), get disabled() { return disabled; } };
 }
+
+function browserStorage(id) {
+  const saved = new Map(id ? [[SESSION_KEY, id]] : []);
+  globalThis.localStorage = {
+    getItem: key => saved.get(key) ?? null,
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: key => saved.delete(key),
+  };
+  return saved;
+}
+
+test('sign-in remembers only a selector after confirming the cookie; reload restores and logout revokes it', async () => {
+  const saved = browserStorage();
+  const sessionId = crypto.randomUUID();
+  const google = profile();
+  const device = { ...google, expiresAt: Date.now() + 30 * 86400000 };
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push([options.method, new URL(url).pathname, options.headers.Authorization, options.credentials]);
+    if (options.method === 'POST') return Response.json({ ...google, sessionId });
+    if (url.endsWith('/account/groups')) return Response.json({ revision: 0, groups: [] });
+    return Response.json(device);
+  };
+  const app = await mount();
+  assert.equal(calls.length, 0);
+  await act(async () => app.signIn());
+  assert.deepEqual(app.auth.session, device);
+  assert.equal(app.auth.remembered, true);
+  assert.deepEqual([...saved], [[SESSION_KEY, sessionId]]);
+  assert.deepEqual(calls, [['POST', '/auth/session', 'Bearer test-credential', 'include'], ['GET', '/auth/me', `Session ${sessionId}`, 'include']]);
+  await act(async () => roots.pop().unmount());
+  Date.now = () => google.expiresAt + 1;
+  const next = await mount();
+  assert.deepEqual(next.auth.session, device);
+  await next.auth.request('/account/groups');
+  await act(async () => next.auth.signOut());
+  assert.equal(saved.size, 0);
+  assert.deepEqual(calls.slice(-2), [['GET', '/account/groups', `Session ${sessionId}`, 'include'], ['DELETE', '/auth/session', `Session ${sessionId}`, 'include']]);
+  assert.equal(calls.filter(([method]) => method === 'POST').length, 1);
+  const guest = await mount();
+  assert.equal(guest.auth.account, null);
+  assert.equal(calls.at(-1)[0], 'DELETE');
+});
+
+test('a blocked cookie keeps the short Google session without promising persistence', async () => {
+  const saved = browserStorage();
+  const google = profile();
+  globalThis.fetch = async (_, options) => options.method === 'POST'
+    ? Response.json({ ...google, sessionId: crypto.randomUUID() }) : new Response(null, { status: 401 });
+  const app = await mount();
+  await act(async () => app.signIn());
+  assert.deepEqual(app.auth.session, google);
+  assert.equal(app.auth.remembered, false);
+  assert.equal(saved.size, 0);
+});
+
+test('connection failures allow retry without dropping a session; a confirmed rejection expires it', async () => {
+  const id = crypto.randomUUID(), saved = browserStorage(id);
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  const app = await mount();
+  assert.equal(app.auth.restore, 'unavailable');
+  assert.equal(app.auth.account, null);
+  assert.equal(saved.get(SESSION_KEY), id);
+  const pending = profile({ status: 'pending', isAdmin: false });
+  globalThis.fetch = async () => Response.json(pending);
+  await act(async () => app.auth.retryRestore());
+  assert.deepEqual(app.auth.session, pending);
+  globalThis.fetch = async () => new Response(null, { status: 503 });
+  await act(async () => assert.rejects(app.auth.refreshAccess()));
+  assert.deepEqual(app.auth.session, pending);
+  globalThis.fetch = async () => new Response(null, { status: 401 });
+  await act(async () => assert.rejects(app.auth.refreshAccess(), { code: 'auth_required' }));
+  assert.equal(app.auth.session, null);
+  assert.deepEqual(app.auth.account, pending.user);
+  assert.equal(saved.size, 0);
+});
+
+test('an expired session on startup opens the guest workspace without retrying the saved session', async () => {
+  const saved = browserStorage(crypto.randomUUID());
+  globalThis.fetch = async () => new Response(null, { status: 401 });
+  const app = await mount();
+  assert.equal(app.auth.restore, null);
+  assert.equal(app.auth.session, null);
+  assert.equal(app.auth.account, null);
+  assert.equal(saved.has(SESSION_KEY), false);
+});
+
+test('sign-out during startup cannot be undone by a delayed session response', async () => {
+  const saved = browserStorage(crypto.randomUUID());
+  const { promise, resolve } = Promise.withResolvers();
+  globalThis.fetch = async (_, options) => options.method === 'GET' ? promise : Response.json({ ok: true });
+  const app = await mount();
+  assert.equal(app.auth.restore, 'checking');
+  assert.equal(app.auth.account, null);
+  await act(async () => app.auth.signOut());
+  await act(async () => resolve(Response.json(profile())));
+  assert.equal(saved.size, 0);
+  assert.equal(app.auth.session, null);
+  assert.equal(app.auth.account, null);
+});
 
 test('stores the verified profile only in memory and signs out without touching groups', async () => {
   const expected = profile();

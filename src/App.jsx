@@ -106,11 +106,21 @@ function EmptyState({ filtered }) {
 
 export default function App() {
   const auth = useGoogleAuth();
+  if (auth.restore === 'checking' || auth.restore === 'unavailable') return <main className="session-check">
+    <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" />Splitcount</span>
+    {auth.restore === 'checking' ? <p role="status">{t('Verificando tu cuenta…')}</p> : <>
+      <p role="status">{t('No pudimos comprobar tu sesión. Revisa tu conexión.')}</p>
+      <button className="button primary" onClick={auth.retryRestore}>{t('Reintentar')}</button>
+      <button className="text-button" onClick={auth.useGuest}>{t('Continuar como invitado')}</button>
+    </>}
+  </main>;
   return <AuthContext.Provider value={auth}><Workspace key={workspaceAccess(auth).key} auth={auth} /></AuthContext.Provider>;
 }
 
 function Workspace({ auth }) {
   const { locale } = useI18n();
+  const user = auth.session?.user;
+  const accountLabel = user ? user.name || user.email : t('Sin sesión');
   const dateLabel = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
     return date => Object.fromEntries(formatter.formatToParts(new Date(`${date}T12:00:00`)).map(({ type, value }) => [type, value.replace('.', '')]));
@@ -237,7 +247,11 @@ function Workspace({ auth }) {
       <div className="sidebar-section"><span>{t("Tus grupos")}</span><button className="icon-button" aria-label={t("Crear grupo")} onClick={() => { setModal({ type: 'group' }); }}><Plus size={17} /></button></div>
       <div className="group-nav">{state.groups.map(g => <button key={g.id} className={g.id === group?.id ? 'selected' : ''} onClick={() => selectGroup(g.id)}><span className={`group-emoji ${g.id === 'oaxaca' ? 'sand' : g.id === 'casa' ? 'sage' : 'rose'}`}>{g.name.split(' ').filter(word => word.length > 2).slice(0,2).map(word => word[0]).join('')}</span><span>{g.name}</span>{g.id === group?.id && <span className="selected-dot" />}</button>)}</div>
       <button className="new-group" onClick={() => { setModal({ type: 'group' }); }}><Plus size={16} />{t("Crear un grupo")}</button>
-      <div className="sidebar-bottom"><button className="help-link" onClick={() => setModal({ type: 'help' })}><HelpCircle size={18} />{t("Cómo funciona")}<ArrowUpRight size={15} /></button><button className="profile" onClick={() => navigate('settings')}><span className="avatar profile-avatar">{auth.account?.name?.slice(0,1).toUpperCase() || 'T'}</span><span><strong>{auth.account?.name || t("Tu espacio")}</strong><small>{accountId ? t("Grupos en tu cuenta") : pendingApproval ? t("Cuenta pendiente · modo invitado") : t("Modo invitado")}</small></span><Settings2 size={17} /></button></div>
+      <div className="sidebar-bottom"><button className="help-link" onClick={() => setModal({ type: 'help' })}><HelpCircle size={18} />{t("Cómo funciona")}<ArrowUpRight size={15} /></button>
+        <button className="profile" onClick={() => navigate('settings')} title={t('Ajustes')}>
+          <strong className="account-status">{accountLabel}</strong><Settings2 size={17} />
+        </button>
+      </div>
     </aside>
 
     <div className="workspace">
@@ -254,7 +268,9 @@ function Workspace({ auth }) {
           <button className="icon-button" aria-label={t('Volver')} onClick={goBack}><X size={20} /></button>
         </> : <>
           <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" width="26" height="26" />Splitcount</span>
-          <button className="icon-button" onClick={() => navigate('settings')} aria-label={t('Ajustes')}><Settings size={20} /></button>
+          <button className="home-account" onClick={() => navigate('settings')} aria-label={t('Ajustes')} aria-describedby="home-account-status">
+            <strong className="account-status" id="home-account-status">{accountLabel}</strong><Settings size={20} />
+          </button>
         </>}
       </header>
       <main>

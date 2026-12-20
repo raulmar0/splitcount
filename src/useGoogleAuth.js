@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from './google-config.js';
-import { verifyGoogleCredential } from './google-auth.js';
+import { forgetSession, revokeSession, savedSessionId, SESSION_KEY, startSession, verifySession } from './google-auth.js';
 import { accountRequest, isAccountApiPath } from './account-sync.js';
 import { clearAccountCache } from './workspace-storage.js';
 import { SyncError } from './sync.js';
@@ -16,6 +16,7 @@ function requireAccess(access, path) {
 }
 
 export default function useGoogleAuth() {
+  const [restore, setRestore] = useState(() => savedSessionId() ? 'checking' : null);
   const [session, setSession] = useState(null);
   const [account, setAccount] = useState(null);
   const [access, setAccess] = useState(null);
@@ -30,12 +31,14 @@ export default function useGoogleAuth() {
   useEffect(() => () => { sequence.current++; pending.current?.abort(); identity.current?.controller.abort(); identity.current = null; }, []);
 
   const expire = useCallback((message = 'Tu sesión venció. Vuelve a iniciar sesión con Google.') => {
+    forgetSession(identity.current?.credential.sessionId);
     identity.current?.controller.abort();
     identity.current = null;
+    setRestore(null);
     setSession(null); setBusy(false); setError(message);
   }, []);
 
-  const signOut = useCallback(() => {
+  const clearAccount = useCallback(() => {
     sequence.current++;
     pending.current?.abort();
     expire('');
@@ -46,7 +49,16 @@ export default function useGoogleAuth() {
     globalThis.google?.accounts?.id?.disableAutoSelect();
   }, [expire]);
 
-  const signIn = useCallback(async credential => {
+  const signOut = useCallback(() => {
+    const id = identity.current?.credential.sessionId ?? (restore ? savedSessionId() : null);
+    if (id) {
+      forgetSession(id);
+      void revokeSession(id);
+    }
+    clearAccount();
+  }, [clearAccount, restore]);
+
+  const signIn = useCallback(async (input, restoring = false) => {
     const attempt = ++sequence.current;
     pending.current?.abort();
     identity.current?.controller.abort();
@@ -54,22 +66,72 @@ export default function useGoogleAuth() {
     const controller = new AbortController();
     pending.current = controller;
     setSession(null); setBusy(true); setError('');
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+    const previous = savedSessionId();
     try {
-      const verified = await verifyGoogleCredential(credential, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) });
-      if (sequence.current === attempt) {
-        if (currentAccount.current && currentAccount.current.id !== verified.user.id) throw new Error('Entra con la misma cuenta para conservar este espacio. Para cambiar de cuenta, cierra sesión primero.');
-        identity.current = { credential, expiresAt: verified.expiresAt, access: verified.access, controller: new AbortController() };
-        currentAccount.current = verified.user;
-        setAccount(verified.user);
-        setAccess(verified.access);
-        setSession(verified);
+      const { credential, verified } = restoring
+        ? { credential: input, verified: await verifySession(input, { signal }) }
+        : await startSession(input, signal);
+      const wrongAccount = currentAccount.current && currentAccount.current.id !== verified.user.id;
+      if (sequence.current !== attempt || wrongAccount) {
+        if (!restoring && credential.sessionId) void revokeSession(credential.sessionId);
+        if (wrongAccount) throw new Error('Entra con la misma cuenta para conservar este espacio. Para cambiar de cuenta, cierra sesión primero.');
+        return;
       }
+      if (restoring && savedSessionId() !== credential.sessionId) { setRestore(null); return; }
+      if (!restoring) {
+        if (previous && previous === savedSessionId()) {
+          forgetSession(previous);
+          void revokeSession(previous);
+        }
+        if (credential.sessionId) {
+          try { globalThis.localStorage.setItem(SESSION_KEY, credential.sessionId); } catch { /* Session stays in this tab. */ }
+        }
+      }
+      identity.current = { credential, expiresAt: verified.expiresAt, access: verified.access, controller: new AbortController() };
+      currentAccount.current = verified.user;
+      setRestore(null);
+      setAccount(verified.user);
+      setAccess(verified.access);
+      setSession(verified);
     } catch (error) {
-      if (sequence.current === attempt) setError(error.message);
+      if (sequence.current !== attempt) return;
+      if (restoring) {
+        if (error.code === 'auth_required') forgetSession(input.sessionId);
+        setRestore(error.code === 'auth_required' ? null : 'unavailable');
+      } else setError(error.message);
     } finally {
       if (sequence.current === attempt) { setBusy(false); pending.current = null; }
     }
   }, []);
+
+  useEffect(() => {
+    if (restore === 'checking') {
+      const sessionId = savedSessionId();
+      if (sessionId) void signIn({ sessionId }, true);
+      else setRestore(null);
+    }
+    if (restore !== 'unavailable') return;
+    const retry = () => setRestore('checking');
+    globalThis.addEventListener('online', retry);
+    return () => globalThis.removeEventListener('online', retry);
+  }, [restore, signIn]);
+
+  useEffect(() => {
+    const changed = event => {
+      if (event.key !== SESSION_KEY && event.key !== null) return;
+      const id = identity.current?.credential.sessionId;
+      if (id && savedSessionId() !== id) clearAccount();
+      else if (restore === 'checking' || restore === 'unavailable') {
+        sequence.current++;
+        pending.current?.abort();
+        setBusy(false);
+        setRestore(null);
+      }
+    };
+    globalThis.addEventListener('storage', changed);
+    return () => globalThis.removeEventListener('storage', changed);
+  }, [restore, clearAccount]);
 
   const cancelSignIn = useCallback(() => {
     sequence.current++;
@@ -89,7 +151,7 @@ export default function useGoogleAuth() {
     pending.current = controller;
     setBusy(true); setError('');
     try {
-      const verified = await verifyGoogleCredential(active.credential, { signal: AbortSignal.any([controller.signal, active.controller.signal, AbortSignal.timeout(12000)]) });
+      const verified = await verifySession(active.credential, { signal: AbortSignal.any([controller.signal, active.controller.signal, AbortSignal.timeout(12000)]) });
       if (sequence.current !== attempt || identity.current !== active) throw new SyncError('La sesión cambió. La solicitud se descartó.', 'auth_required');
       if (verified.user.id !== currentAccount.current?.id) throw new Error('Entra con la misma cuenta para conservar este espacio. Para cambiar de cuenta, cierra sesión primero.');
       active.expiresAt = verified.expiresAt;
@@ -99,7 +161,7 @@ export default function useGoogleAuth() {
       setSession(verified);
       return verified;
     } catch (error) {
-      if (sequence.current === attempt && identity.current === active) expire(error.message);
+      if (sequence.current === attempt && identity.current === active && error.code === 'auth_required') expire(error.message);
       throw error;
     } finally {
       if (sequence.current === attempt) { setBusy(false); pending.current = null; }
@@ -144,12 +206,21 @@ export default function useGoogleAuth() {
 
   useEffect(() => {
     if (!session) return;
-    const check = () => { if (Date.now() >= session.expiresAt) expire(); };
-    const timer = setTimeout(check, Math.max(0, session.expiresAt - Date.now()));
+    let timer;
+    const check = () => {
+      clearTimeout(timer);
+      const remaining = session.expiresAt - Date.now();
+      if (remaining <= 0) expire();
+      // Browser timers overflow above 2^31-1 ms, before a 30-day session ends.
+      else timer = setTimeout(check, Math.min(remaining, 2147483647));
+    };
+    check();
     globalThis.addEventListener('focus', check);
-    globalThis.addEventListener('visibilitychange', check);
-    return () => { clearTimeout(timer); globalThis.removeEventListener('focus', check); globalThis.removeEventListener('visibilitychange', check); };
+    globalThis.document?.addEventListener('visibilitychange', check);
+    return () => { clearTimeout(timer); globalThis.removeEventListener('focus', check); globalThis.document?.removeEventListener('visibilitychange', check); };
   }, [session, expire]);
 
-  return { session, account, access, busy, error, initialize, signOut, cancelSignIn, refreshAccess, request, signal: identity.current?.controller.signal };
+  return { session, account, access, busy, error, initialize, signOut, cancelSignIn, refreshAccess, request, signal: identity.current?.controller.signal,
+    restore, retryRestore: () => setRestore('checking'), useGuest: () => setRestore('guest'),
+    remembered: !!identity.current?.credential.sessionId && savedSessionId() === identity.current.credential.sessionId };
 }

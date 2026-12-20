@@ -1,4 +1,5 @@
-import { SYNC_API } from './sync.js';
+import { SYNC_API, SyncError } from './sync.js';
+import { authorization, SESSION_ID, SESSION_LIFETIME } from './session.js';
 
 let activeLoad;
 let loadedLanguage;
@@ -59,31 +60,78 @@ export function loadGoogleIdentity(locale = 'es') {
   return request.promise;
 }
 
-export async function verifyGoogleCredential(credential, { fetcher = globalThis.fetch, base = SYNC_API, signal = AbortSignal.timeout(12000) } = {}) {
+export const SESSION_KEY = 'splitcount-session-v1';
+
+export function savedSessionId() {
+  try {
+    const value = globalThis.localStorage.getItem(SESSION_KEY);
+    return SESSION_ID.test(value) ? value : null;
+  } catch { return undefined; }
+}
+
+export function forgetSession(id) {
+  if (!id || savedSessionId() !== id) return;
+  try { globalThis.localStorage.removeItem(SESSION_KEY); } catch { /* Storage may be disabled. */ }
+}
+
+export async function revokeSession(sessionId) {
+  try {
+    await fetch(`${SYNC_API.replace(/\/$/, '')}/auth/session`, {
+      method: 'DELETE', headers: { Authorization: `Session ${sessionId}` }, credentials: 'include',
+      redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', keepalive: true, signal: AbortSignal.timeout(12000),
+    });
+  } catch { /* An offline browser can still discard the local selector. */ }
+}
+
+export async function startSession(credential, signal) {
+  const { sessionId, ...google } = await verifyGoogleCredential(credential, { signal, remember: savedSessionId() !== undefined });
+  if (!sessionId) return { credential, verified: google };
+  try {
+    const verified = await verifySession({ sessionId }, { signal });
+    if (verified.user.id !== google.user.id) throw new Error('El servidor devolvió una cuenta inválida. Vuelve a iniciar sesión.');
+    return { credential: { sessionId }, verified };
+  } catch (error) {
+    // A browser that blocks the cookie can still use the original Google
+    // credential in memory, but only until Google's own expiry.
+    if (error.code === 'auth_required') return { credential, verified: google };
+    void revokeSession(sessionId);
+    throw error;
+  }
+}
+
+export async function verifyGoogleCredential(credential, options = {}) {
   if (typeof credential !== 'string' || !credential || credential.length > 8192) throw new Error('Google no devolvió una credencial válida. Vuelve a iniciar sesión.');
+  return verifySession(credential, options);
+}
+
+export async function verifySession(credential, { fetcher = globalThis.fetch, base = SYNC_API, signal = AbortSignal.timeout(12000), remember = false } = {}) {
+  const { header, credentials } = authorization(credential);
   let response;
   try {
-    response = await fetcher(`${base.replace(/\/$/, '')}/auth/me`, {
-      headers: { Authorization: `Bearer ${credential}` },
+    response = await fetcher(`${base.replace(/\/$/, '')}/auth/${remember ? 'session' : 'me'}`, {
+      method: remember ? 'POST' : 'GET', headers: { Authorization: header },
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: remember ? 'include' : credentials,
+      redirect: 'error',
       referrerPolicy: 'no-referrer',
       signal,
     });
-  } catch { throw new Error('No pudimos verificar tu cuenta. Comprueba tu conexión y vuelve a iniciar sesión.'); }
-  if (!response.ok) throw new Error(response.status === 401
-    ? 'Tu acceso con Google no es válido o ya venció. Vuelve a iniciar sesión.'
-    : 'No pudimos verificar tu cuenta con el servidor. Vuelve a intentarlo.');
+  } catch { throw new Error('No pudimos comprobar tu sesión. Revisa tu conexión.'); }
+  if (response.status === 401) throw new SyncError('Tu acceso con Google no es válido o ya venció. Vuelve a iniciar sesión.', 'auth_required');
+  if (!response.ok) throw new Error('No pudimos verificar tu cuenta con el servidor. Vuelve a intentarlo.');
   let data;
   try { data = await response.json(); } catch { throw new Error('El servidor devolvió una respuesta inválida. Vuelve a intentarlo.'); }
+  const maxLifetime = typeof credential === 'string' ? 7200000 : SESSION_LIFETIME + 60000;
   if (typeof data?.user?.id !== 'string' || !data.user.id || typeof data.user.name !== 'string'
     || typeof data.user.email !== 'string' || !data.user.email || !Number.isSafeInteger(data.expiresAt)
-    || data.expiresAt <= Date.now() || data.expiresAt > Date.now() + 7200000
+    || data.expiresAt <= Date.now() || data.expiresAt > Date.now() + maxLifetime
+    || (remember && !SESSION_ID.test(data.sessionId))
     || !['pending', 'approved', 'rejected'].includes(data.access?.status) || typeof data.access?.isAdmin !== 'boolean') {
     throw new Error('El servidor devolvió una cuenta inválida. Vuelve a iniciar sesión.');
   }
   return {
     user: { id: data.user.id, name: data.user.name, email: data.user.email }, expiresAt: data.expiresAt,
     access: { status: data.access.status, isAdmin: data.access.isAdmin },
+    ...(remember ? { sessionId: data.sessionId } : {}),
   };
 }

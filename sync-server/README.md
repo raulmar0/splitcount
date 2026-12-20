@@ -38,7 +38,7 @@ Official configuration documentation: <https://developers.cloudflare.com/cf/proj
 
 ## HTTP API
 
-Responses use `Cache-Control: no-store` and JSON, except the HTML/JPEG invitation previews and empty OPTIONS responses. A browser origin must be exactly `https://splitcount.raulmar.com` or `https://raulmar0.github.io`, or HTTP/HTTPS localhost or `127.0.0.1` with an optional port. Requests without an Origin header are accepted with the same authorization rules. Allowed CORS headers are Content-Type and Authorization; supported methods are GET, POST, PATCH, DELETE and OPTIONS.
+Responses use `Cache-Control: no-store` and JSON, except the HTML/JPEG invitation previews and empty OPTIONS responses. A browser origin must be exactly `https://splitcount.raulmar.com` or `https://raulmar0.github.io`, or HTTP/HTTPS localhost or `127.0.0.1` with an optional port. Device sessions require an Origin header. Bearer-only requests still work without one. Allowed CORS headers are Content-Type and Authorization; supported methods are GET, POST, PATCH, DELETE and OPTIONS.
 
 - `GET /health`: `{ "service": "entre-sync", "version": "1.0.0" }`.
 - `GET /auth/me`, `Authorization: Bearer <Google ID token>`: verifies Google's RS256 signature with cached, rotating public JWKS, issuer, the configured client audience, issue time, expiry, stable subject and verified email. Returns `{ "user": { "id": sub, "name": name, "email": email }, "expiresAt": milliseconds }`. Invalid credentials return 401; missing configuration or unavailable Google verification returns 503. This route does not allocate group storage, persist tokens or issue session cookies.
@@ -56,7 +56,7 @@ Local groups have no product count limit. The browser permits one shared group i
 
 ## Private account directory
 
-All `/account/groups` requests use `Authorization: Bearer <Google ID token>`. The Worker validates it for every request and derives the directory namespace exclusively from the signed `sub`, not from request data. It strips this header before forwarding to the internal Durable Object. The directory stores private group capabilities and the selected member identity so another authenticated device can recover them. Group storage retains only each capability's hash; recoverable keys in the directory are protected by Google authentication and Cloudflare storage, not by end-to-end encryption.
+All `/account/groups` requests require either a verified Splitcount device session or `Authorization: Bearer <Google ID token>`. The Worker validates access for every request and derives the directory namespace from the verified identity. It strips cookies and authorization before forwarding to the internal Durable Object. The directory stores private group capabilities and the selected member identity so another authenticated device can recover them. Group storage retains only each capability's hash; recoverable keys in the directory are protected by Google authentication and Cloudflare storage, not by end-to-end encryption.
 
 - `GET /account/groups`: `{ revision, groups: [{ id, token, selfId, version, sourceId }] }`, containing only active references.
 - `POST /account/groups`: `{ sourceId, group, selfId }` creates a ledger, or `{ sourceId, id, token, selfId }` associates an existing one after verifying the key. Returns `{ entry, envelope: { group, revision }, revision }`. `selfId` is null or an existing member ID. An active association preserves its current identity.
@@ -71,12 +71,21 @@ Each Google account permits six active/reserved shared groups, counting both cre
 
 Technical limits remain: 1,000 lifetime operation records/tombstones, 1 MiB of directory state, 256 KiB + 1 KiB per streamed create/link request and 1 KiB per identity/removal request. Exhaustion returns `account_limit` rather than evicting tombstones and allowing stale resurrection. Increasing these technical limits requires a reviewed storage strategy; no automatic tombstone compaction is implemented.
 
-The client requests a bounded directory and fetches its ledgers with at most four concurrent reads. It reconciles the cached shared account list only after full validated recovery, preserving browser-local groups and local edits made while reads are in flight, rejects stale revisions, pauses list replacement while forms are open, and aborts session-bound requests on logout/expiry. Guest and account caches are separate. Google credentials remain memory-only; there are no refresh tokens or persistent server sessions.
+The client requests a bounded directory and fetches its ledgers with at most four concurrent reads. It reconciles the cached shared account list only after full validated recovery, preserving browser-local groups and local edits made while reads are in flight, rejects stale revisions, pauses list replacement while forms are open, and aborts session-bound requests on logout/expiry. Guest and account caches are separate. Google credentials remain memory-only; there are no Google refresh tokens.
+
+## Device sessions
+
+Deploy the Worker before the frontend. Existing clients can still use the Google bearer flow. No new binding, secret or migration is required.
+
+- `POST /auth/session` requires a valid Google ID token and an allowed browser origin. It returns the verified profile with the original Google expiry and a random `sessionId` selector, and sets a separate `__Host-` cookie (`Secure; HttpOnly; SameSite=None; Partitioned; Path=/`). The API and GitHub Pages site are cross-site. The client checks that the browser accepted the cookie before remembering the selector in `splitcount-session-v1`.
+- `GET /auth/me`, `/account/groups` and `/admin/*` accept `Authorization: Session <sessionId>` with the corresponding cookie and original allowed origin. `AccessRegistry` checks the hash of the origin, selector and cookie, the absolute 30-day expiry and current approval. It retains at most ten device records per Google subject. Only a fresh Google assertion can create a new session. A failed network check does not invalidate the selector.
+- `DELETE /auth/session` revokes just that device session and expires its cookie. The browser also discards the selector immediately, even offline. If the request cannot reach the server, the server record remains until expiry or eviction.
+
 ## Google configuration
 
 `cloudflare.config.ts` declares `GOOGLE_CLIENT_ID` as a public text binding using `src/google-config.js` from the parent app. The OAuth client secret and downloaded credential JSON are not needed by this popup/ID-token flow. Do not deploy them as static assets or commit them. `jose` is the Worker's JWT verification dependency; install this project's dependencies before running the root test suite as well.
 
-The browser sends the credential in an explicit Authorization header with cookies omitted. Existing origin validation and preflight rules apply to `/auth/me` and the account routes; profiles and errors use `Cache-Control: no-store`. Google identity tokens cannot replace the invitation capability on `/groups/:uuid`. Account recovery does not add member roles or revoke existing invitation keys.
+The browser includes cookies only for device session creation, verification, use and revocation. Existing origin validation and preflight rules apply to `/auth/me` and the account routes; profiles and errors use `Cache-Control: no-store`. Neither Google identity tokens nor device sessions replace the invitation capability on `/groups/:uuid`. Account recovery does not add member roles or revoke existing invitation keys.
 
 ## Changes and concurrency
 

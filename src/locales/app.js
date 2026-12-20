@@ -382,30 +382,6 @@ export default {
     "Como funciona",
     "Come funziona"
   ],
-  "Tu espacio": [
-    "Your space",
-    "Votre espace",
-    "Seu espaço",
-    "Il tuo spazio"
-  ],
-  "Grupos en tu cuenta": [
-    "Groups in your account",
-    "Groupes de votre compte",
-    "Grupos na sua conta",
-    "Gruppi nel tuo account"
-  ],
-  "Cuenta pendiente · modo invitado": [
-    "Account pending · guest mode",
-    "Compte en attente · mode invité",
-    "Conta pendente · modo visitante",
-    "Account in attesa · modalità ospite"
-  ],
-  "Modo invitado": [
-    "Guest mode",
-    "Mode invité",
-    "Modo visitante",
-    "Modalità ospite"
-  ],
   "Volver": [
     "Back",
     "Retour",

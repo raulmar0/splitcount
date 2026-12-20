@@ -1,10 +1,12 @@
 import { errorResponse, HttpError, json, readJson } from './service.js';
 import { getPushConfig, sendAdminPush, validatePushSubscription, PushValidationError, PushDeliveryError } from './push.js';
+import { SESSION_LIFETIME } from '../../src/session.js';
 
 export const OWNER_EMAIL = 'raulhdz40@gmail.com';
 export const MAX_ACCESS_ACCOUNTS = 2000;
 export const MAX_ACCESS_BYTES = 2 * 1024 * 1024;
 export const MAX_ADMIN_SUBSCRIPTIONS = 10;
+const MAX_SESSIONS = 10;
 const STATE_KEY = 'access-registry';
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const invalid = () => { throw new HttpError(400, 'invalid_access_request', 'Los datos de acceso no son válidos.'); };
@@ -90,9 +92,7 @@ export class AccessStore {
     this.waitUntil(task);
   }
 
-  async #session(request, state) {
-    const payload = await readJson(request, 8192);
-    const user = payload?.user;
+  async #session(user, state) {
     if (!isRecord(user) || typeof user.id !== 'string' || !user.id || user.id.length > 255
       || typeof user.email !== 'string' || !user.email || user.email.length > 320
       || typeof user.name !== 'string' || user.name.length > 160) invalid();
@@ -125,6 +125,24 @@ export class AccessStore {
       await this.#save(state);
     }
     return json({ status: row.status, isAdmin: false });
+  }
+
+  async #device(request, state) {
+    const { id, hash } = await readJson(request, 4096);
+    const key = `devices:${id}`;
+    const sessions = await this.storage.get(key) ?? [];
+    const session = sessions.find(item => item.hash === hash);
+    if (!session || session.expiresAt <= Date.now()) return json({ error: 'auth_required' }, 401);
+    if (request.method === 'DELETE') {
+      await this.storage.put(key, sessions.filter(item => item !== session && item.expiresAt > Date.now()));
+      return json({ ok: true });
+    }
+    // Look up today's decision without re-registering an old Google profile.
+    const row = state.accounts.find(account => account.id === id);
+    const isAdmin = !row && isAdminUser(session.user);
+    if (!isAdmin && !row) return json({ error: 'auth_required' }, 401);
+    const user = row ? { id, name: row.name, email: row.email } : session.user;
+    return json({ user, expiresAt: session.expiresAt, access: { status: row?.status ?? 'approved', isAdmin } });
   }
 
   async #decision(request, state, encodedId) {
@@ -173,8 +191,20 @@ export class AccessStore {
   async #handle(request) {
     const path = new URL(request.url).pathname;
     const state = await this.storage.get(STATE_KEY) ?? { revision: 0, accounts: [], subscriptions: [] };
-    // /session accepts identities only from the verified public Worker router.
-    if (path === '/session' && request.method === 'POST') return this.#session(request, state);
+    // These routes are internal. Only freshly verified Google identities can add a device.
+    if (path === '/session' && request.method === 'POST') {
+      const payload = await readJson(request, 8192);
+      const access = await this.#session(payload?.user, state);
+      if (payload.deviceHash) {
+        const key = `devices:${payload.user.id}`;
+        const sessions = await this.storage.get(key) ?? [];
+        const now = Date.now();
+        const latest = { hash: payload.deviceHash, user: payload.user, expiresAt: now + SESSION_LIFETIME };
+        await this.storage.put(key, [latest, ...sessions.filter(item => item.expiresAt > now)].slice(0, MAX_SESSIONS));
+      }
+      return access;
+    }
+    if (path === '/device' && ['POST', 'DELETE'].includes(request.method)) return this.#device(request, state);
     if (path === '/admin/accounts' && request.method === 'GET') return json({ revision: state.revision, accounts: state.accounts });
     if (path.startsWith('/admin/accounts/') && request.method === 'PATCH') return this.#decision(request, state, path.slice('/admin/accounts/'.length));
     if (path === '/admin/push') return this.#push(request, state);

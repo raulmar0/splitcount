@@ -1,6 +1,7 @@
 import { SYNC_API, attachRemoteGroup, isSharedMetadata, SyncError } from './sync.js';
 import { canonicalizeGroup } from './sync-protocol.js';
 import { selfMemberId } from './groups.js';
+import { authorization, SESSION_ID } from './session.js';
 
 export const isAccountMetadata = value => !!value && Number.isSafeInteger(value.version) && value.version > 0
   && typeof value.sourceId === 'string' && value.sourceId.length > 0 && value.sourceId.length <= 160;
@@ -49,13 +50,14 @@ export function isAccountApiPath(path) {
 
 export async function accountRequest(credential, path, { method = 'GET', body, signal, fetcher = globalThis.fetch, base = SYNC_API } = {}) {
   if (!isAccountApiPath(path)) throw new SyncError('La ruta de tu cuenta no es válida.', 'invalid_request');
-  if (typeof credential !== 'string' || !credential) throw new SyncError('Vuelve a iniciar sesión para sincronizar tus grupos.', 'auth_required');
+  if (!credential || (typeof credential !== 'string' && !SESSION_ID.test(credential.sessionId))) throw new SyncError('Vuelve a iniciar sesión para sincronizar tus grupos.', 'auth_required');
+  const { header, credentials } = authorization(credential);
   let response, data;
   try {
     response = await fetcher(`${base.replace(/\/$/, '')}${path}`, {
-      method, headers: { Authorization: `Bearer ${credential}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      method, headers: { Authorization: header, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      credentials, cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error',
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
     });
     data = await response.json();

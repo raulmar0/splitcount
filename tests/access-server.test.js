@@ -51,13 +51,18 @@ function service({ background = false } = {}) {
     } },
     ACCOUNTS: { idFromName: value => value, get() { directoryCalls += 1; return { fetch: async request => {
       assert.equal(request.headers.get('Authorization'), null);
+      assert.equal(request.headers.get('Cookie'), null);
       return Response.json({ revision: 0, groups: [] });
     } }; } },
   };
   return { env, data, storage, backgroundTasks, get directoryCalls() { return directoryCalls; }, recreate() { store = undefined; },
-    async request(path = '/auth/me', { method = 'GET', body, token = applicantToken, origin = ORIGIN } = {}) {
-      const headers = new Headers({ Origin: origin });
-      if (token) headers.set('Authorization', `Bearer ${token}`);
+    async request(path = '/auth/me', { method = 'GET', body, token = applicantToken, origin = ORIGIN, device } = {}) {
+      const headers = new Headers();
+      if (origin) headers.set('Origin', origin);
+      if (device) {
+        if (device.id) headers.set('Authorization', `Session ${device.id}`);
+        if (device.cookie) headers.set('Cookie', device.cookie);
+      } else if (token) headers.set('Authorization', `Bearer ${token}`);
       if (body !== undefined) headers.set('Content-Type', 'application/json');
       const response = await handleRequest(new Request(`https://sync.example${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env);
       assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -66,6 +71,70 @@ function service({ background = false } = {}) {
     admin(path = '/admin/accounts', options = {}) { return this.request(path, { token: ownerToken, ...options }); },
   };
 }
+
+async function login(api, token = applicantToken) {
+  const { response, data } = await api.request('/auth/session', { method: 'POST', token });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Access-Control-Allow-Credentials'), 'true');
+  const cookie = response.headers.get('Set-Cookie');
+  assert.ok(cookie.startsWith(`__Host-splitcount-${data.sessionId}=`));
+  for (const attr of ['Secure', 'HttpOnly', 'SameSite=None', 'Partitioned', 'Max-Age=2592000', 'Path=/']) assert.ok(cookie.split('; ').includes(attr));
+  const value = cookie.split(';')[0];
+  const stored = JSON.stringify([...api.data.values()]);
+  assert.ok(!stored.includes(token));
+  assert.ok(!stored.includes(value.split('=')[1]));
+  assert.ok(!JSON.stringify(data).includes(value.split('=')[1]));
+  return { cookie: value, id: data.sessionId };
+}
+
+test('device sign-in requires Google and both browser factors, scoped to the original origin and device', async () => {
+  const api = service();
+  for (const token of [null, 'bad', await sign('invalid', { exp: 1 })]) {
+    const { response } = await api.request('/auth/session', { method: 'POST', token });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('Set-Cookie'), null);
+  }
+  assert.equal((await api.request('/auth/session', { method: 'POST', origin: null })).response.status, 403);
+  const a = await login(api), b = await login(api, ownerToken);
+  api.recreate();
+  const both = { id: a.id, cookie: `${b.cookie}; ${a.cookie}` };
+  assert.equal((await api.request('/auth/me', { device: both })).data.user.id, 'applicant');
+  assert.equal((await api.request('/admin/accounts', { device: both })).response.status, 403);
+  assert.equal((await api.request('/admin/accounts', { device: b })).response.status, 200);
+  for (const device of [{ id: a.id }, { cookie: a.cookie }, { ...a, cookie: b.cookie.replace(b.id, a.id) }]) {
+    assert.equal((await api.request('/auth/me', { device })).response.status, 401);
+  }
+  for (const origin of [null, 'http://localhost:5173', 'https://splitcount.raulmar.com']) {
+    assert.equal((await api.request('/auth/me', { device: a, origin })).response.status, 401);
+  }
+  assert.equal((await api.request('/auth/session', { device: a, method: 'POST' })).response.status, 401);
+  const result = await api.request('/auth/session', { device: a, method: 'DELETE' });
+  assert.match(result.response.headers.get('Set-Cookie'), /Max-Age=0;/);
+  assert.equal((await api.request('/auth/me', { device: a })).response.status, 401);
+  assert.equal((await api.request('/auth/me', { device: b })).response.status, 200);
+});
+
+test('a restored session outlives the Google assertion but honors current decisions and absolute expiry', async t => {
+  const api = service();
+  const now = Date.now();
+  const device = await login(api);
+  const initial = await api.request('/auth/me', { device });
+  assert.ok(initial.data.expiresAt >= now + 30 * 86400000);
+  const directory = () => api.request('/account/groups', { device });
+  assert.equal((await directory()).data.error, 'account_pending');
+  await api.admin('/admin/accounts/applicant', { method: 'PATCH', body: { status: 'approved', version: 1 } });
+  assert.equal((await directory()).response.status, 200);
+  await api.admin('/admin/accounts/applicant', { method: 'PATCH', body: { status: 'rejected', version: 2 } });
+  assert.equal((await directory()).data.error, 'account_rejected');
+  let clock = initial.data.expiresAt - 1;
+  t.mock.method(Date, 'now', () => clock);
+  const restored = await api.request('/auth/me', { device });
+  assert.equal(restored.data.expiresAt, initial.data.expiresAt);
+  assert.equal(restored.data.access.status, 'rejected');
+  clock++;
+  assert.equal((await directory()).response.status, 401);
+  assert.equal((await api.request('/auth/me', { device })).response.status, 401);
+});
 
 test('verified new accounts enter a durable pending queue once and owners bypass approval', async () => {
   const api = service();

@@ -1,4 +1,5 @@
 import { applyChanges, canonicalizeGroup, MAX_GROUP_BYTES, SyncConflictError, SyncValidationError } from '../../src/sync-protocol.js';
+import { SESSION_ID, SESSION_LIFETIME } from '../../src/session.js';
 import { authenticateGoogleRequest, GoogleAuthError } from './google-auth.js';
 import { isAdminUser } from './access-store.js';
 import { decodeCard, inviteResponse } from './invite.js';
@@ -34,6 +35,7 @@ function withCors(response, origin) {
   headers.append('Vary', 'Origin');
   if (origin && allowedOrigin(origin)) {
     headers.set('Access-Control-Allow-Origin', origin);
+    headers.set('Access-Control-Allow-Credentials', 'true');
     headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     headers.set('Access-Control-Max-Age', '86400');
@@ -45,6 +47,12 @@ function tokenFromRequest(request) {
   const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get('Authorization') ?? '');
   if (!match) throw new HttpError(401, 'unauthorized', 'El enlace compartido no es válido.');
   return match[1];
+}
+
+function randomToken() {
+  const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+  if (!TOKEN.test(token)) throw new Error('Invalid generated token');
+  return token;
 }
 
 export async function hashToken(token) {
@@ -163,18 +171,57 @@ function accessRegistry(env) {
   return env.ACCESS.get(env.ACCESS.idFromName('access-registry'));
 }
 
-async function accountAccess(user, env) {
+async function accountAccess(user, env, deviceHash) {
   const stub = accessRegistry(env);
   let response;
   try {
     response = await stub.fetch(new Request('https://internal/session', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, deviceHash }),
     }));
   } catch { throw new HttpError(503, 'access_unavailable', 'No pudimos consultar el acceso de la cuenta. Vuelve a intentarlo.'); }
   if (!response.ok) throw new HttpError(503, 'access_unavailable', 'No pudimos consultar el acceso de la cuenta. Vuelve a intentarlo.');
   const access = await response.json();
   if (!['pending', 'approved', 'rejected'].includes(access?.status) || typeof access.isAdmin !== 'boolean') throw new HttpError(503, 'access_unavailable', 'No pudimos consultar el acceso de la cuenta. Vuelve a intentarlo.');
   return access;
+}
+
+const deviceCookie = (sessionId, value = '') => `__Host-splitcount-${sessionId}=${value}; Path=/; Max-Age=${value ? SESSION_LIFETIME / 1000 : 0}; Secure; HttpOnly; SameSite=None; Partitioned`;
+const sessionExpired = () => new HttpError(401, 'auth_required', 'Tu sesión venció. Vuelve a iniciar sesión con Google.');
+
+async function deviceSession(request, env, revoke = false) {
+  const origin = request.headers.get('Origin');
+  const sessionId = request.headers.get('Authorization')?.match(/^Session (.+)$/)?.[1];
+  if (!origin || !SESSION_ID.test(sessionId)) throw sessionExpired();
+  const prefix = `__Host-splitcount-${sessionId}=`;
+  const value = request.headers.get('Cookie')?.split(/;\s*/).find(c => c.startsWith(prefix))?.slice(prefix.length);
+  const match = /^([^:]{1,3072}):([A-Za-z0-9_-]{43})$/.exec(value);
+  if (!match) throw sessionExpired();
+  let id;
+  try { id = decodeURIComponent(match[1]); } catch { throw sessionExpired(); }
+  const hash = await hashToken(`${origin}:${sessionId}:${value}`);
+  const result = await accessRegistry(env).fetch(new Request('https://internal/device', {
+    method: revoke ? 'DELETE' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, hash }),
+  }));
+  if (result.status === 401) throw sessionExpired();
+  if (!result.ok) throw new HttpError(503, 'access_unavailable', 'No pudimos consultar el acceso de la cuenta. Vuelve a intentarlo.');
+  if (revoke) {
+    const response = json({ ok: true });
+    response.headers.set('Set-Cookie', deviceCookie(sessionId));
+    return response;
+  }
+  return result.json();
+}
+
+async function authenticate(request, env) {
+  if (request.headers.get('Authorization')?.startsWith('Session ')) return deviceSession(request, env);
+  return authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
+}
+
+function withoutCredentials(request) {
+  const forwarded = new Request(request);
+  forwarded.headers.delete('Authorization');
+  forwarded.headers.delete('Cookie');
+  return forwarded;
 }
 
 export async function handleRequest(request, env) {
@@ -184,13 +231,25 @@ export async function handleRequest(request, env) {
     if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), origin);
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && path === '/health') return withCors(json({ service: 'entre-sync', version: VERSION }), origin);
+    if (path === '/auth/session' && request.method === 'POST') {
+      if (!origin) throw new HttpError(403, 'origin_forbidden', 'Este origen no está permitido.');
+      const google = await authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
+      const sessionId = crypto.randomUUID();
+      const value = `${encodeURIComponent(google.user.id)}:${randomToken()}`;
+      const access = await accountAccess(google.user, env, await hashToken(`${origin}:${sessionId}:${value}`));
+      // Until the browser proves it accepted the cookie, only the Google lifetime applies.
+      const response = json({ ...google, access, sessionId });
+      response.headers.set('Set-Cookie', deviceCookie(sessionId, value));
+      return withCors(response, origin);
+    }
+    if (path === '/auth/session' && request.method === 'DELETE') return withCors(await deviceSession(request, env, true), origin);
     if (request.method === 'GET' && path === '/auth/me') {
-      const session = await authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
-      return withCors(json({ ...session, access: await accountAccess(session.user, env) }), origin);
+      const session = await authenticate(request, env);
+      return withCors(json({ ...session, access: session.access ?? await accountAccess(session.user, env) }), origin);
     }
     if (path === '/admin' || path.startsWith('/admin/')) {
-      const { user } = await authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
-      if (!isAdminUser(user)) throw new HttpError(403, 'admin_forbidden', 'Solo la cuenta administradora puede abrir este panel.');
+      const { user, access } = await authenticate(request, env);
+      if (!isAdminUser(user) || (access && !access.isAdmin)) throw new HttpError(403, 'admin_forbidden', 'Solo la cuenta administradora puede abrir este panel.');
       const stub = accessRegistry(env);
       if (request.method === 'PATCH' && path.startsWith('/admin/accounts/')) {
         let target;
@@ -198,26 +257,21 @@ export async function handleRequest(request, env) {
         catch { throw new HttpError(400, 'invalid_access_request', 'Los datos de acceso no son válidos.'); }
         if (target === user.id) throw new HttpError(403, 'owner_protected', 'La cuenta administradora conserva su acceso.');
       }
-      const forwarded = new Request(request);
-      forwarded.headers.delete('Authorization');
-      try { return withCors(await stub.fetch(forwarded), origin); }
+      try { return withCors(await stub.fetch(withoutCredentials(request)), origin); }
       catch { throw new HttpError(503, 'access_unavailable', 'No pudimos consultar el panel de acceso. Vuelve a intentarlo.'); }
     }
     if (path === '/account/groups' || path.startsWith('/account/groups/')) {
-      const { user } = await authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
-      const access = await accountAccess(user, env);
+      const { user, access: verified } = await authenticate(request, env);
+      const access = verified ?? await accountAccess(user, env);
       if (access.status !== 'approved') throw new HttpError(403, `account_${access.status}`, access.status === 'pending' ? 'Tu cuenta está pendiente de aprobación.' : 'El acceso de esta cuenta fue rechazado.');
-      const forwarded = new Request(request);
-      forwarded.headers.delete('Authorization');
       const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(user.id));
-      return withCors(await stub.fetch(forwarded), origin);
+      return withCors(await stub.fetch(withoutCredentials(request)), origin);
     }
     if (request.method === 'POST' && path === '/groups') {
       const payload = await readJson(request);
       if (!payload?.group || typeof payload.group !== 'object' || Array.isArray(payload.group)) throw new SyncValidationError();
       const group = canonicalizeGroup({ ...payload.group, id: crypto.randomUUID() });
-      const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-      if (!TOKEN.test(token)) throw new Error('Invalid generated token');
+      const token = randomToken();
       const tokenHash = await hashToken(token);
       const stub = env.GROUPS.get(env.GROUPS.idFromName(group.id));
       const response = await stub.fetch(new Request('https://internal/initialize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group, tokenHash }) }));
@@ -228,13 +282,15 @@ export async function handleRequest(request, env) {
     const invite = INVITE_PATH.exec(path);
     if (invite && ['GET', 'HEAD'].includes(request.method)) {
       const stub = env.GROUPS.get(env.GROUPS.idFromName(invite[1]));
-      return withCors(await stub.fetch(request), origin);
+      return withCors(await stub.fetch(withoutCredentials(request)), origin);
     }
     const match = GROUP_PATH.exec(path);
     if (match && (match[2] ? request.method === 'POST' : ['GET', 'PATCH'].includes(request.method))) {
       tokenFromRequest(request); // Reject malformed authorization before allocating an object.
       const stub = env.GROUPS.get(env.GROUPS.idFromName(match[1]));
-      return withCors(await stub.fetch(request), origin);
+      const forwarded = new Request(request);
+      forwarded.headers.delete('Cookie');
+      return withCors(await stub.fetch(forwarded), origin);
     }
     throw new HttpError(404, 'not_found', 'No se encontró esta ruta.');
   } catch (error) { return withCors(errorResponse(error), origin); }
