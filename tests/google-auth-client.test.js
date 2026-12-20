@@ -7,7 +7,7 @@ import useGoogleAuth from '../src/useGoogleAuth.js';
 import { GOOGLE_CLIENT_ID } from '../src/google-config.js';
 
 const { act } = Renderer;
-const globals = ['fetch', 'google', 'document', 'addEventListener', 'removeEventListener', 'IS_REACT_ACT_ENVIRONMENT', 'localStorage', 'sessionStorage'];
+const globals = ['fetch', 'google', 'document', 'window', 'location', 'addEventListener', 'removeEventListener', 'IS_REACT_ACT_ENVIRONMENT', 'localStorage', 'sessionStorage'];
 const originals = new Map(globals.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 const originalConsoleError = console.error;
 const originalNow = Date.now;
@@ -129,6 +129,53 @@ test('sign-in remembers only a selector after confirming the cookie; reload rest
   const guest = await mount();
   assert.equal(guest.auth.account, null);
   assert.equal(calls.at(-1)[0], 'DELETE');
+});
+
+test('an installed app with separate storage verifies the inherited selector before remembering the account', async () => {
+  globalThis.location = { protocol: 'https:' };
+  globalThis.window = { navigator: { standalone: false } };
+  globalThis.document = { cookie: '', documentElement: {}, addEventListener() {}, removeEventListener() {} };
+  const sessionId = crypto.randomUUID();
+  browserStorage(sessionId);
+  const device = profile();
+  globalThis.fetch = async (_, options) => {
+    assert.equal(options.headers.Authorization, `Session ${sessionId}`);
+    assert.equal(options.credentials, 'include');
+    return Response.json(device);
+  };
+  await mount();
+  const cookie = document.cookie;
+  assert.match(cookie, new RegExp(`^__Host-splitcount-install=${sessionId}; Max-Age=3[56]\\d\\d; Secure; SameSite=Strict; Path=/$`));
+  await act(async () => roots.pop().unmount());
+
+  const installed = browserStorage();
+  assert.equal((await mount()).auth.session, null, 'ordinary tabs cannot restore from this cookie alone');
+  await act(async () => roots.pop().unmount());
+  window.navigator.standalone = true;
+  const check = Promise.withResolvers();
+  globalThis.fetch = async (_, options) => {
+    assert.equal(options.headers.Authorization, `Session ${sessionId}`);
+    await check.promise;
+    return Response.json(device);
+  };
+  const app = await mount();
+  assert.equal(app.auth.restore, 'checking');
+  assert.equal(app.auth.account, null);
+  assert.equal(installed.size, 0);
+  await act(async () => check.resolve());
+  assert.deepEqual(app.auth.session, device);
+  assert.equal(installed.get(SESSION_KEY), sessionId);
+  assert.match(document.cookie, /Max-Age=0;/);
+  await act(async () => roots.pop().unmount());
+
+  document.cookie = cookie;
+  const isolated = browserStorage();
+  globalThis.fetch = async () => new Response(null, { status: 401 });
+  const guest = await mount();
+  assert.equal(guest.auth.account, null);
+  assert.equal(guest.auth.restore, null);
+  assert.equal(isolated.size, 0);
+  assert.match(document.cookie, /Max-Age=0;/);
 });
 
 test('a blocked cookie keeps the short Google session without promising persistence', async () => {

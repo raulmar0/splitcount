@@ -10,16 +10,17 @@ import Modal from './Modal.jsx';
 import ExpenseForm from './ExpenseForm.jsx';
 import { moneyInput, todayInMonterrey } from './expense-draft.js';
 import useAppNavigation from './useAppNavigation.js';
-import { GroupList, HomeScreen, SettingsScreen } from './Screens.jsx';
+import { GroupList, HomeScreen, PwaBanner, SettingsScreen } from './Screens.jsx';
 import { ShareDialog, IdentityDialog, JoinDialog } from './Sharing.jsx';
 import { loadTheme, saveTheme } from './themes.js';
 import useGroupSync from './useGroupSync.js';
 import useGoogleAuth from './useGoogleAuth.js';
+import GoogleSignIn from './GoogleSignIn.jsx';
 import useAccountSync from './useAccountSync.js';
 import { asGuestWorkspace, guestImportOffer, loadWorkspace, missingGuestGroups, rememberGuestOffer, saveWorkspace } from './workspace-storage.js';
 import AuthContext from './AuthContext.js';
 import AccountImportDialog from './AccountImportDialog.jsx';
-import InstallBanner from './InstallBanner.jsx';
+import usePwa from './usePwa.js';
 import { assertSharedGroupCapacity, countSharedGroups, sharedCreationId } from './group-limits.js';
 import { workspaceAccess } from './workspace-access.js';
 import { useI18n } from './i18n.jsx';
@@ -105,6 +106,7 @@ function EmptyState({ filtered }) {
 }
 
 export default function App() {
+  const pwa = usePwa();
   const auth = useGoogleAuth();
   if (auth.restore === 'checking' || auth.restore === 'unavailable') return <main className="session-check">
     <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" />Splitcount</span>
@@ -114,13 +116,12 @@ export default function App() {
       <button className="text-button" onClick={auth.useGuest}>{t('Continuar como invitado')}</button>
     </>}
   </main>;
-  return <AuthContext.Provider value={auth}><Workspace key={workspaceAccess(auth).key} auth={auth} /></AuthContext.Provider>;
+  return <AuthContext.Provider value={auth}><Workspace key={workspaceAccess(auth).key} auth={auth} pwa={pwa} /></AuthContext.Provider>;
 }
 
-function Workspace({ auth }) {
+function Workspace({ auth, pwa }) {
   const { locale } = useI18n();
   const user = auth.session?.user;
-  const accountLabel = user ? user.name || user.email : t('Sin sesión');
   const dateLabel = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
     return date => Object.fromEntries(formatter.formatToParts(new Date(`${date}T12:00:00`)).map(({ type, value }) => [type, value.replace('.', '')]));
@@ -148,6 +149,9 @@ function Workspace({ auth }) {
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('recent');
   const [modal, setModal] = useState(null);
+  useEffect(() => {
+    if (user && modal?.type === 'signIn') setModal(null);
+  }, [user, modal]);
   const [toast, setToast] = useState('');
   const [storageError, setStorageError] = useState(false);
   const [filtersOpen,setFiltersOpen] = useState(false);
@@ -239,6 +243,13 @@ function Workspace({ auth }) {
       && (!search || `${exp.title} ${memberName(group, exp.paidBy)} ${exp.note}`.toLocaleLowerCase().includes(search)));
   }, [sortedExpenses, group, category, query]);
 
+  const openSettings = () => navigate('settings');
+  const openSignIn = () => setModal({ type: 'signIn' });
+  const accountStatus = <button className="account-status" onClick={user ? openSettings : openSignIn}
+    title={user ? t('Ajustes') : t('Iniciar sesión con Google')} aria-haspopup={user ? undefined : 'dialog'}>
+    {user ? user.name || user.email : t('Sin sesión')}
+  </button>;
+
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e => {e.preventDefault();navigate('groups');}} aria-label={t("Splitcount, inicio")}><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" width="36" height="36" />Splitcount</a>
@@ -248,9 +259,9 @@ function Workspace({ auth }) {
       <div className="group-nav">{state.groups.map(g => <button key={g.id} className={g.id === group?.id ? 'selected' : ''} onClick={() => selectGroup(g.id)}><span className={`group-emoji ${g.id === 'oaxaca' ? 'sand' : g.id === 'casa' ? 'sage' : 'rose'}`}>{g.name.split(' ').filter(word => word.length > 2).slice(0,2).map(word => word[0]).join('')}</span><span>{g.name}</span>{g.id === group?.id && <span className="selected-dot" />}</button>)}</div>
       <button className="new-group" onClick={() => { setModal({ type: 'group' }); }}><Plus size={16} />{t("Crear un grupo")}</button>
       <div className="sidebar-bottom"><button className="help-link" onClick={() => setModal({ type: 'help' })}><HelpCircle size={18} />{t("Cómo funciona")}<ArrowUpRight size={15} /></button>
-        <button className="profile" onClick={() => navigate('settings')} title={t('Ajustes')}>
-          <strong className="account-status">{accountLabel}</strong><Settings2 size={17} />
-        </button>
+        <div className="profile">{accountStatus}
+          <button className="icon-button" onClick={openSettings} aria-label={t('Ajustes')}><Settings2 size={17} /></button>
+        </div>
       </div>
     </aside>
 
@@ -268,20 +279,20 @@ function Workspace({ auth }) {
           <button className="icon-button" aria-label={t('Volver')} onClick={goBack}><X size={20} /></button>
         </> : <>
           <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" width="26" height="26" />Splitcount</span>
-          <button className="home-account" onClick={() => navigate('settings')} aria-label={t('Ajustes')} aria-describedby="home-account-status">
-            <strong className="account-status" id="home-account-status">{accountLabel}</strong><Settings size={20} />
-          </button>
+          <div className="home-account">{accountStatus}
+            <button className="icon-button" onClick={openSettings} aria-label={t('Ajustes')}><Settings size={20} /></button>
+          </div>
         </>}
       </header>
       <main>
-        <InstallBanner />
+        <PwaBanner pwa={pwa} showInstall={screen !== 'settings'} />
         {approvalBlocked && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(disabledReason.message)}<button onClick={() => navigate('settings')}>{t("Ver mi cuenta")}</button></div>}
-        {accountId && !auth.session && <div className="sync-error-banner" role="status">{t("Tu sesión venció. Conservamos tus grupos y formularios.")}<button onClick={() => navigate('settings')}>{t("Volver a iniciar sesión")}</button></div>}
+        {accountId && !auth.session && <div className="sync-error-banner" role="status">{t("Tu sesión venció. Conservamos tus grupos y formularios.")}<button onClick={openSignIn}>{t("Volver a iniciar sesión")}</button></div>}
         {accountId && auth.session && accountSync.error && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(accountSync.error)}<button onClick={() => { void accountSync.refresh(); }}>{t("Reintentar")}</button></div>}
         {accountId && accountSync.status === 'pending' && screen === 'groups' && <p className="account-loading" role="status">{t("Recuperando tus grupos de la cuenta…")}</p>}
         {storageError && <div className="storage-warning" role="alert">{t("No se pudieron guardar los cambios en este navegador. Descarga un respaldo antes de salir.")}<button onClick={exportJSON}>{t("Descargar respaldo")}</button></div>}
         {screen === 'groups' ? <HomeScreen groups={state.groups} preference={preference} onOpen={selectGroup} onCreate={() => setModal({ type: 'group' })} onAdd={addExpense} />
-          : screen === 'settings' ? <SettingsScreen theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
+          : screen === 'settings' ? <SettingsScreen pwa={pwa} theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
             setPreference(next);
             if (!saveCurrency(next)) setToast(t('No se pudo guardar la preferencia en este dispositivo.'));
           }} onExport={exportJSON} onImport={() => importRef.current.click()} onHelp={() => setModal({ type: 'help' })}
@@ -318,6 +329,12 @@ function Workspace({ auth }) {
       </main>
     </div>
 
+    {modal?.type === 'signIn' && !user && <Modal className="sign-in-dialog" title={t('Iniciar sesión')}
+      subtitle={auth.account ? t('Vuelve a entrar con {email}.', { email: auth.account.email }) : t('Recupera tus grupos compartidos.')}
+      onClose={() => setModal(null)} closeDisabled={auth.busy} showRenewal={false}>
+      <GoogleSignIn auth={auth} theme={theme} />
+      {auth.restore === 'guest' && <button className="text-button" onClick={auth.retryRestore}>{t('Recuperar sesión')}</button>}
+    </Modal>}
     {modal?.type === 'chooseGroup' && <Modal title={t('¿En qué grupo fue el gasto?')} onClose={() => setModal(null)}>
       <GroupList groups={state.groups} preference={preference} onOpen={openExpenseFor} />
     </Modal>}

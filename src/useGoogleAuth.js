@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from './google-config.js';
-import { forgetSession, revokeSession, savedSessionId, SESSION_KEY, startSession, verifySession } from './google-auth.js';
+import { forgetSession, rememberSession, revokeSession, savedSessionId, SESSION_KEY, startSession, verifySession } from './google-auth.js';
 import { accountRequest, isAccountApiPath } from './account-sync.js';
 import { clearAccountCache } from './workspace-storage.js';
 import { SyncError } from './sync.js';
@@ -79,15 +79,11 @@ export default function useGoogleAuth() {
         return;
       }
       if (restoring && savedSessionId() !== credential.sessionId) { setRestore(null); return; }
-      if (!restoring) {
-        if (previous && previous === savedSessionId()) {
-          forgetSession(previous);
-          void revokeSession(previous);
-        }
-        if (credential.sessionId) {
-          try { globalThis.localStorage.setItem(SESSION_KEY, credential.sessionId); } catch { /* Session stays in this tab. */ }
-        }
+      if (!restoring && previous && previous === savedSessionId()) {
+        forgetSession(previous);
+        void revokeSession(previous);
       }
+      if (credential.sessionId) rememberSession(credential.sessionId, verified.expiresAt);
       identity.current = { credential, expiresAt: verified.expiresAt, access: verified.access, controller: new AbortController() };
       currentAccount.current = verified.user;
       setRestore(null);

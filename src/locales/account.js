@@ -271,6 +271,15 @@ export default {
     "Con un account approvato puoi recuperare i gruppi su altri dispositivi. I gruppi locali vengono aggiunti solo quando li scegli."
   ],
   'Sin sesión': ['Signed out', 'Non connecté', 'Sem sessão', 'Disconnesso'],
+  'Iniciar sesión': ['Sign in', 'Se connecter', 'Entrar', 'Accedi'],
+  'Iniciar sesión con Google': ['Sign in with Google', 'Se connecter avec Google', 'Entrar com o Google', 'Accedi con Google'],
+  'Recupera tus grupos compartidos.': [
+    'Access your shared groups.',
+    'Retrouvez vos groupes partagés.',
+    'Recupere seus grupos compartilhados.',
+    'Recupera i tuoi gruppi condivisi.'
+  ],
+  'Vuelve a entrar con {email}.': ['Sign in again with {email}.', 'Reconnectez-vous avec {email}.', 'Entre novamente com {email}.', 'Accedi di nuovo con {email}.'],
   'Recuperar sesión': ['Restore session', 'Rétablir la session', 'Recuperar sessão', 'Ripristina sessione'],
   'Continuar como invitado': ['Continue as guest', 'Continuer en tant qu’invité', 'Continuar como visitante', 'Continua come ospite'],
   'No pudimos comprobar tu sesión. Revisa tu conexión.': [
@@ -686,6 +695,17 @@ export default {
     "Installer Splitcount",
     "Instale Splitcount",
     "Installa Splitcount"
+  ],
+  'Usa Splitcount como app': ['Use Splitcount as an app', 'Utilisez l’app Splitcount', 'Use o app Splitcount', 'Usa Splitcount come app'],
+  'Ver pasos': ['Show steps', 'Voir comment', 'Ver etapas', 'Istruzioni'],
+  'Nueva versión disponible': ['New version available', 'Nouvelle version disponible', 'Nova versão disponível', 'Nuova versione disponibile'],
+  'Actualizar': ['Update', 'Mettre à jour', 'Atualizar', 'Aggiorna'],
+  'Actualizando…': ['Updating…', 'Mise à jour…', 'Atualizando…', 'Aggiornamento…'],
+  'En Safari, abre Archivo y elige Agregar al Dock.': [
+    'In Safari, open File and choose Add to Dock.',
+    'Dans Safari, ouvrez Fichier puis Ajouter au Dock.',
+    'No Safari, abra Arquivo e escolha Adicionar ao Dock.',
+    'In Safari apri File e scegli Aggiungi al Dock.'
   ],
   "En Safari, toca Compartir y elige Agregar a Inicio.": [
     "In Safari, tap Share and choose Add to Home Screen.",

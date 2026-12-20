@@ -1,8 +1,11 @@
+import { pollWhileVisible } from './sync.js';
+
 // iPadOS Safari se anuncia como Mac; el toque lo delata. Misma regla que el
 // resto de las apps: el aviso solo explica los pasos de esa plataforma.
 export function plataformaDe(ua = '', puntosTactiles = 0) {
   if (/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && puntosTactiles > 1)) return 'ios';
   if (/Android/.test(ua)) return 'android';
+  if (/Macintosh.*Version\/.*Safari\//.test(ua)) return 'safari';
   return 'desktop';
 }
 
@@ -22,11 +25,16 @@ export function instaladaAhora() {
 }
 
 export const AVISO_CERRADO = 'splitcount-pwa-banner';
+const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const AVISOS = {
   ios: {
     titulo: 'Instala Splitcount',
     texto: 'En Safari, toca Compartir y elige Agregar a Inicio.',
+  },
+  safari: {
+    titulo: 'Instala Splitcount',
+    texto: 'En Safari, abre Archivo y elige Agregar al Dock.',
   },
   android: {
     titulo: 'Instala Splitcount',
@@ -45,15 +53,42 @@ export function almacenamiento() {
 }
 
 export function avisoCerrado(storage) {
-  try { return storage?.getItem(AVISO_CERRADO) === '1'; } catch { return false; }
+  try { return Number(storage?.getItem(AVISO_CERRADO)) > Date.now(); } catch { return false; }
 }
 
 export function cerrarAviso(storage) {
-  try { storage.setItem(AVISO_CERRADO, '1'); return true; } catch { return false; }
+  try { storage.setItem(AVISO_CERRADO, String(Date.now() + SEMANA_MS)); return true; } catch { return false; }
 }
 
 const ESPERA_ACTIVACION_MS = 20_000;
 const GRACIA_UPDATEFOUND_MS = 500;
+
+// No avisar durante la primera instalación ni activar el worker sin un clic.
+export function observarActualizaciones(registro, avisar) {
+  let nuevo;
+  function alCambiar() {
+    if (nuevo.state === 'installed') avisar(nuevo);
+  }
+  function alEncontrar() {
+    nuevo?.removeEventListener('statechange', alCambiar);
+    nuevo = registro.installing;
+    if (!registro.active || !nuevo) return;
+    nuevo.addEventListener('statechange', alCambiar);
+    alCambiar();
+  }
+  if (registro.active && registro.waiting) avisar(registro.waiting);
+  alEncontrar();
+  registro.addEventListener('updatefound', alEncontrar);
+  const detener = pollWhileVisible(async () => {
+    if (!registro.active || registro.waiting || registro.installing || navigator.onLine === false) return;
+    try { await registro.update(); } catch { /* Se reintentará al recuperar conexión. */ }
+  }, 60 * 60 * 1000);
+  return () => {
+    detener();
+    registro.removeEventListener('updatefound', alEncontrar);
+    nuevo?.removeEventListener('statechange', alCambiar);
+  };
+}
 
 /** Espera un estado del worker. Devuelve null si se acaba el tiempo. Nunca lanza. */
 export function esperarEstado(worker, estados, timeoutMs = ESPERA_ACTIVACION_MS) {
@@ -121,9 +156,14 @@ export async function actualizarAplicacion(registro, { recargar = () => {}, espe
   return aplicarWorker(nuevo, { recargar, esperar });
 }
 
-export async function actualizarApp() {
+export async function actualizarApp(pendiente) {
   if (typeof navigator === 'undefined' || !navigator.serviceWorker?.getRegistration) return 'sin-soporte';
   const registro = await navigator.serviceWorker.getRegistration();
   if (!registro) return 'sin-soporte';
+  if (pendiente && registro.active === pendiente) {
+    // Otra ventana ya activó la nueva versión. Esta aún muestra la anterior.
+    window.location.reload();
+    return 'actualizando';
+  }
   return actualizarAplicacion(registro, { recargar: () => window.location.reload() });
 }

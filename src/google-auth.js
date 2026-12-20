@@ -1,5 +1,6 @@
 import { SYNC_API, SyncError } from './sync.js';
 import { authorization, SESSION_ID, SESSION_LIFETIME } from './session.js';
+import { instaladaAhora } from './pwa.js';
 
 let activeLoad;
 let loadedLanguage;
@@ -61,17 +62,41 @@ export function loadGoogleIdentity(locale = 'es') {
 }
 
 export const SESSION_KEY = 'splitcount-session-v1';
+const INSTALL_COOKIE = '__Host-splitcount-install';
+
+// Some Home Screen apps inherit cookies but not localStorage. This is only
+// the selector: /auth/me still requires the API's matching HttpOnly cookie.
+function installSelector() {
+  return globalThis.document?.cookie?.split(/;\s*/).find(item => item.startsWith(`${INSTALL_COOKIE}=`))?.slice(INSTALL_COOKIE.length + 1);
+}
+
+function setInstallSelector(id, seconds) {
+  if (globalThis.location?.protocol !== 'https:') return;
+  document.cookie = `${INSTALL_COOKIE}=${id}; Max-Age=${seconds}; Secure; SameSite=Strict; Path=/`;
+}
 
 export function savedSessionId() {
   try {
-    const value = globalThis.localStorage.getItem(SESSION_KEY);
+    const local = globalThis.localStorage.getItem(SESSION_KEY);
+    const value = local ?? (instaladaAhora() ? installSelector() : null);
     return SESSION_ID.test(value) ? value : null;
   } catch { return undefined; }
 }
 
+export function rememberSession(id, expiresAt) {
+  try {
+    globalThis.localStorage.setItem(SESSION_KEY, id);
+    if (!instaladaAhora()) setInstallSelector(id, Math.floor((expiresAt - Date.now()) / 1000));
+    else if (installSelector() === id) setInstallSelector('', 0);
+  } catch { /* A browser can block persistence and still allow this tab to sign in. */ }
+}
+
 export function forgetSession(id) {
   if (!id || savedSessionId() !== id) return;
-  try { globalThis.localStorage.removeItem(SESSION_KEY); } catch { /* Storage may be disabled. */ }
+  try {
+    globalThis.localStorage.removeItem(SESSION_KEY);
+    if (installSelector() === id) setInstallSelector('', 0);
+  } catch { /* Storage may be disabled. */ }
 }
 
 export async function revokeSession(sessionId) {

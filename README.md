@@ -24,11 +24,13 @@ La versión estática se genera en `dist/`. Antes de proponer cambios, ejecuta l
 
 ## Instalar como app (PWA)
 
-En Android o Chrome/Edge de escritorio, usa la opción **Instalar aplicación** del navegador. En iPhone/iPad, abre Splitcount en Safari y elige **Compartir → Añadir a pantalla de inicio**. Se abre como una app independiente con su propio icono.
+En la web, toca **Instalar** para abrir el diálogo del navegador o **Ver pasos** para consultar las instrucciones de tu dispositivo. En iPhone/iPad, abre Splitcount en Safari y elige **Compartir → Agregar a Inicio**. Si cierras el aviso, se oculta una semana. La opción sigue en **Ajustes → Acerca de Splitcount**.
+
+Si ya entraste con Google, la app instalada intenta recuperar tu sesión de Splitcount. Cuando el navegador copia cookies pero no `localStorage`, la app puede recuperar el identificador de sesión de una cookie propia. El servidor siempre exige la cookie `HttpOnly` correspondiente. Si el navegador aísla los datos de la app o bloquea esa cookie, toca **Sin sesión** para volver a entrar. Solo los grupos sincronizados se recuperan desde la cuenta; si el almacenamiento está separado, usa un respaldo para trasladar los locales.
 
 La versión de producción incluye un service worker que guarda la interfaz y sus recursos para abrirla sin conexión después de una primera visita conectada y de que termine la instalación del worker. Los grupos locales siguen permitiendo cambios sin conexión; los compartidos muestran su última copia y necesitan conexión para guardar. La API de grupos no se cachea en el service worker. La fuente de Google puede sustituirse por la fuente del sistema sin conexión.
 
-Las actualizaciones se preparan en segundo plano y se activan al cerrar todas las ventanas de Splitcount y volver a abrirla, sin forzar una recarga mientras editas. No borran `localStorage` ni los grupos. La PWA requiere HTTPS (o localhost); para probarla localmente usa `npm run build` y `npm run preview`, no el servidor de desarrollo.
+La web y la app instalada buscan actualizaciones al abrir, al volver, al recuperar la conexión y cada hora mientras están visibles. Cuando termina la descarga, el aviso **Nueva versión disponible** sustituye al de instalación. **Actualizar** recarga solo esa ventana. Si pospones la actualización, puedes aplicarla desde **Ajustes → Acerca de Splitcount → Buscar actualización** o cerrar todas las ventanas y volver a abrir Splitcount. La PWA requiere HTTPS (o localhost); para probarla localmente usa `npm run build` y `npm run preview`, no el servidor de desarrollo.
 
 ## Cómo funciona
 
@@ -73,7 +75,7 @@ Si eliges **Ahora no**, puedes volver a **Ajustes → Cuenta → Añadir grupos 
 
 Mientras Splitcount está visible, consulta la lista de grupos de la cuenta cada 15 segundos y el grupo activo cada tres segundos. Las consultas periódicas se pausan al ocultar la app y se reanudan en cuanto vuelves. También se actualizan los datos al entrar o recuperar la conexión. Si tienes un formulario abierto, la lista espera a que lo cierres para conservar tu borrador. Las modificaciones independientes se combinan y los conflictos se muestran.
 
-En **Tus grupos**, junto a Ajustes, verás tu nombre si entraste con Google o **Sin sesión** si no has entrado o tu sesión venció. Splitcount puede recordar tu sesión hasta **30 días** en ese navegador. Al abrir la app, el servidor comprueba la sesión antes de mostrar tus grupos. Si falla la conexión, puedes reintentar o continuar como invitado y recuperar la sesión desde Ajustes. Si el navegador bloquea la cookie o el almacenamiento, Ajustes te avisará que tendrás que volver a entrar al recargar.
+En **Tus grupos**, junto a Ajustes, verás tu nombre si entraste con Google o **Sin sesión** si no has entrado o tu sesión venció. Toca **Sin sesión** para abrir directamente el botón **Continuar con Google**. Splitcount puede recordar tu sesión hasta **30 días** en ese navegador. Al abrir la app, el servidor comprueba la sesión antes de mostrar tus grupos. Si falla la conexión, puedes reintentar o continuar como invitado y recuperar la sesión desde Ajustes. Si el navegador bloquea la cookie o el almacenamiento, Ajustes te avisará que tendrás que volver a entrar al recargar.
 
 Cada cuenta usa una caché separada; el modo invitado conserva `entre-state-v1`. **Cerrar sesión limpia la caché de los grupos compartidos de esa cuenta en este navegador** y conserva sus grupos locales para cuando vuelvas a entrar con la misma cuenta, sin borrar los grupos de Cloudflare ni los datos invitados. Si la sesión vence mientras editas, puedes volver a entrar desde el mismo formulario, sin perder el borrador. Para cambiar de cuenta, cierra sesión primero. No se guardan tokens de Google en `localStorage`, `sessionStorage` ni respaldos; los respaldos sí contienen las claves privadas de los grupos.
 
