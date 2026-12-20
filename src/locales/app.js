@@ -1,5 +1,13 @@
 // Spanish source → English, French, Portuguese, Italian.
 export default {
+  'Opciones de {name}': ['Options for {name}', 'Options de {name}', 'Opções de {name}', 'Opzioni per {name}'],
+  'Archivar': ['Archive', 'Archiver', 'Arquivar', 'Archivia'],
+  'Desarchivar': ['Unarchive', 'Désarchiver', 'Desarquivar', 'Ripristina'],
+  'Archivados': ['Archived', 'Archivés', 'Arquivados', 'Archiviati'],
+  'Grupo archivado': ['Group archived', 'Groupe archivé', 'Grupo arquivado', 'Gruppo archiviato'],
+  'Grupo desarchivado': ['Group unarchived', 'Groupe désarchivé', 'Grupo desarquivado', 'Gruppo ripristinato'],
+  'Grupo guardado en tu cuenta': ['Group saved to your account', 'Groupe enregistré dans votre compte', 'Grupo salvo na sua conta', 'Gruppo salvato nel tuo account'],
+  'Si no ves tus cuentas, abre Splitcount en el navegador donde usas Google.': ['If you don’t see your accounts, open Splitcount in the browser where you use Google.', 'Si vos comptes ne s’affichent pas, ouvrez Splitcount dans le navigateur où vous utilisez Google.', 'Se não vir suas contas, abra o Splitcount no navegador em que usa o Google.', 'Se non vedi i tuoi account, apri Splitcount nel browser in cui usi Google.'],
   'a': ['to', 'à', 'para', 'a'],
   '{count} resultado': ['{count} result', '{count} résultat', '{count} resultado', '{count} risultato'],
   'Importes redondeados': ['Rounded amounts', 'Montants arrondis', 'Valores arredondados', 'Importi arrotondati'],
@@ -952,11 +960,11 @@ export default {
     "O Splitcount calcula quem deve a quem. Registrem os pagamentos feitos fora do app.",
     "Splitcount calcola chi deve a chi. Registrate i pagamenti effettuati fuori dall’app."
   ],
-  "Usa Compartir para activar la sincronización de un grupo e invitar por enlace. Cada persona elige su nombre para ver su saldo. Tu espacio empieza vacío: tú eliges los grupos y los gastos que añades.": [
-    "Use Share to enable group sync and invite with a link. Each person chooses their name to see their balance. Your space starts empty: you choose which groups and expenses to add.",
-    "Utilisez Partager pour synchroniser un groupe et inviter par lien. Chacun choisit son nom pour voir son solde. Votre espace commence vide : vous choisissez les groupes et dépenses à ajouter.",
-    "Use Compartilhar para sincronizar um grupo e convidar por link. Cada pessoa escolhe seu nome para ver o saldo. Seu espaço começa vazio: você escolhe os grupos e despesas a adicionar.",
-    "Usa Condividi per sincronizzare un gruppo e invitare tramite link. Ogni persona sceglie il proprio nome per vedere il saldo. Il tuo spazio inizia vuoto: scegli tu quali gruppi e spese aggiungere."
+  "Quien tenga el enlace puede ver y editar los gastos sin identificarse. Para guardar el grupo, toca «Agregar a mis grupos».": [
+    "Anyone with the link can view and edit expenses without identifying themselves. To save the group, tap “Add to my groups”.",
+    "Toute personne disposant du lien peut consulter et modifier les dépenses sans s’identifier. Pour enregistrer le groupe, touchez « Ajouter à mes groupes ».",
+    "Quem tem o link pode ver e editar as despesas sem se identificar. Para salvar o grupo, toque em “Adicionar aos meus grupos”.",
+    "Chi ha il link può vedere e modificare le spese senza identificarsi. Per salvare il gruppo, tocca «Aggiungi ai miei gruppi»."
   ],
   "Vamos al plan": [
     "Let’s get started",

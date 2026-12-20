@@ -63,7 +63,7 @@ export function cerrarAviso(storage) {
 const ESPERA_ACTIVACION_MS = 20_000;
 const GRACIA_UPDATEFOUND_MS = 500;
 
-// No avisar durante la primera instalación ni activar el worker sin un clic.
+// No avisar durante la primera instalación. La pestaña abierta solo se recarga al pedirlo.
 export function observarActualizaciones(registro, avisar) {
   let nuevo;
   function alCambiar() {

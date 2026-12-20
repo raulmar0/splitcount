@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // Keep the existing manifest URL and let open tabs finish before updating.
+      // Activate the new cache for the next navigation without reloading open forms.
       manifest: false,
       injectRegister: 'script',
       registerType: 'prompt',
@@ -16,7 +16,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,jpg}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
-        skipWaiting: false,
+        skipWaiting: true,
         clientsClaim: false,
         // Shared data always uses the API; only the static app is cached.
         runtimeCaching: [],

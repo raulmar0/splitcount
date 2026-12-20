@@ -30,12 +30,12 @@ Si ya entraste con Google, la app instalada intenta recuperar tu sesión de Spli
 
 La versión de producción incluye un service worker que guarda la interfaz y sus recursos para abrirla sin conexión después de una primera visita conectada y de que termine la instalación del worker. Los grupos locales siguen permitiendo cambios sin conexión; los compartidos muestran su última copia y necesitan conexión para guardar. La API de grupos no se cachea en el service worker. La fuente de Google puede sustituirse por la fuente del sistema sin conexión.
 
-La web y la app instalada buscan actualizaciones al abrir, al volver, al recuperar la conexión y cada hora mientras están visibles. Cuando termina la descarga, el aviso **Nueva versión disponible** sustituye al de instalación. **Actualizar** recarga solo esa ventana. Si pospones la actualización, puedes aplicarla desde **Ajustes → Acerca de Splitcount → Buscar actualización** o cerrar todas las ventanas y volver a abrir Splitcount. La PWA requiere HTTPS (o localhost); para probarla localmente usa `npm run build` y `npm run preview`, no el servidor de desarrollo.
+La web y la app instalada buscan actualizaciones al abrir, al volver, al recuperar la conexión y cada hora mientras están visibles. Cuando termina la descarga, la siguiente recarga usa la versión nueva aunque haya otras pestañas abiertas. Splitcount no recarga formularios por su cuenta. Para actualizar la ventana actual, toca **Actualizar** en el aviso o ve a **Ajustes → Acerca de Splitcount → Buscar actualización**. La PWA requiere HTTPS (o localhost); para probarla localmente usa `npm run build` y `npm run preview`, no el servidor de desarrollo.
 
 ## Cómo funciona
 
-- En **Tus grupos** ves integrantes, moneda y saldo personal de cada plan. Si entraste por un enlace, elige tu nombre para ver tu saldo. El engrane abre **Ajustes**.
-- Pulsa **Añadir gasto** para elegir un grupo o usa el botón dentro del grupo. Indica importe, concepto, quién pagó y cómo repartirlo. **Más detalles** permite cambiar fecha y categoría o agregar una nota.
+- En **Tus grupos**, desliza a la izquierda o toca **⋯** para archivar o eliminar un grupo. Archivar lo oculta en este navegador sin liberar cupo. En **Archivados** puedes desarchivarlo. Eliminar pide confirmación y, si el grupo es compartido, solo te quita de la lista de acceso de tu cuenta o dispositivo.
+- Pulsa **Añadir gasto** para elegir un grupo o usa el botón dentro del grupo. Indica importe, concepto, quién pagó y cómo repartirlo. Splitcount recuerda el último pagador que usaste en ese grupo y puedes cambiarlo en cada gasto. **Más detalles** permite cambiar fecha y categoría o agregar una nota.
 - En **Gastos**, toca la lupa para buscar, filtrar y ordenar. Toca un gasto para editarlo o eliminarlo, o el nombre del grupo para cambiar integrantes y exportar el CSV.
 - En **Saldos**, los pagos pendientes buscan saldar a todo el grupo con el menor número de transferencias. Abajo, cada persona ve cuánto recibe en verde o debe en rojo. Toca un nombre o pago para ver los movimientos de esa persona y la × para volver al grupo.
 - **Registrar pago** permite anotar un pago parcial o completo y consultar el historial de pagos. Splitcount no transfiere dinero.
@@ -45,7 +45,9 @@ Atrás cierra primero el formulario o filtro abierto y conserva el grupo de orig
 
 ## Compartir y sincronizar
 
-Al crear un grupo o añadir integrantes, usa **Crear e invitar** o **Guardar e invitar** para abrir el flujo de invitaciones. Puedes elegir a la persona y abrir WhatsApp, SMS o correo con el enlace preparado, o copiarlo; el mensaje se envía desde la aplicación elegida, tras revisarlo. **Guardar sin invitar** conserva el grupo para más tarde. También puedes pulsar **Compartir**, escribir tu nombre y crear el enlace del grupo. Quien lo abra conserva sus otros grupos, entra al grupo invitado y elige su integrante (o añade su nombre) para ver su propio saldo. El grupo activo consulta gastos, pagos, integrantes y detalles cada tres segundos, además de al volver a la ventana o recuperar conexión. Las altas simultáneas se combinan; si dos personas editan el mismo movimiento, Splitcount avisa del conflicto sin reemplazar silenciosamente la otra edición.
+Toca **Compartir** en el grupo o elige **Crear e invitar** al crearlo. Si es local, confirma **Crear enlace** para subirlo. Usa **Compartir enlace** para elegir WhatsApp u otra aplicación en el menú del sistema, o **Copiar enlace** en cualquier navegador. No necesitas escribir un teléfono ni elegir un destinatario en Splitcount.
+
+Al abrir una invitación puedes consultar saldos y anotar gastos de cualquier integrante sin elegir quién eres. Abrir el enlace no ocupa cupo ni cambia tu lista. Toca **Agregar a mis grupos** para conservarlo en la cuenta que indica el botón. Si no tienes sesión o esperas aprobación, se guarda en este navegador. Para guardarlo directamente en tu cuenta, inicia sesión con una cuenta aprobada antes de tocar **Agregar a mis grupos**. Si quieres ver tu saldo personal, toca el nombre del grupo guardado y elige **Ver mi saldo**.
 
 **Cualquier persona que tenga el enlace puede ver y editar ese grupo.** La clave está en el fragmento de la URL y se envía a la API en `Authorization`; el registro del grupo almacena solo su hash. El acceso con Google no cambia este permiso y no hay un directorio público. El directorio privado de tu cuenta conserva la clave para recuperar el grupo en otro dispositivo. Sin cuenta, salir quita el grupo de ese dispositivo; con cuenta, lo quita de todos tus dispositivos. Los demás conservan su acceso.
 
@@ -101,9 +103,7 @@ Para publicar esta función, despliega primero el Worker con el export **AccessR
 
 El nombre visible es Splitcount; antes se llamó Buenpar y Entre. El repositorio es `raulmar0/splitcount` y la aplicación se publica en `https://splitcount.raulmar.com/`. La dirección anterior `https://raulmar0.github.io/splitcount/` redirige al dominio nuevo. Se conservan el formato de invitación y el servicio `entre-sync`. Las claves `entre-state-v1` y `entre-theme-v1` permanecen iguales para recuperar los grupos y la apariencia guardados en el mismo origen. El historial del navegador conserva su propiedad interna `buenpar` para restaurar la pantalla y mantener el comportamiento de Atrás. Los respaldos válidos anteriores siguen siendo compatibles; el cambio de identidad no requiere migración del backend.
 
-Las invitaciones con vista previa pasan por `https://entre-sync.raulhdz40.workers.dev/i/…` y abren `https://splitcount.raulmar.com/`. La vista previa incluye el nombre del grupo y de sus integrantes. Las apps de mensajería pueden conservar esa imagen. Si cambian los nombres, vuelve a copiar el enlace desde **Compartir** para obtener una tarjeta nueva. Los enlaces anteriores siguen abriendo el grupo.
-
-Si no se puede preparar la imagen, Splitcount genera el enlace directo de siempre. Para abrir una invitación de `/entre-app/`, cambia únicamente esa ruta por `/splitcount/` y conserva completo el fragmento `#grupo=…`.
+Las invitaciones nuevas apuntan directamente a `https://splitcount.raulmar.com/#grupo=…`. La vista previa usa la imagen general de Splitcount y no publica nombres. Las invitaciones anteriores de `workers.dev/i/…` siguen abriendo el grupo. Para abrir una invitación de `/entre-app/`, cambia únicamente esa ruta por `/splitcount/` y conserva completo el fragmento `#grupo=…`.
 
 ## Recuperar datos al cambiar de dominio
 

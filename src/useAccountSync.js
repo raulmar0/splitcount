@@ -21,12 +21,6 @@ const localSnapshot = group => JSON.stringify(group, (_key, value) => value && t
 const isLocalGroup = group => group?._shared === undefined && group?._account === undefined;
 const findLocalGroup = (groups, id) => groups.find(group => group.id === id && isLocalGroup(group));
 const localConflict = () => new SyncError('Ya existe un grupo local con el mismo identificador y datos distintos. Conservamos el grupo actual.', 'local_conflict');
-const matchesPublication = (candidate, local) => {
-  const { _selfId: selectedId, ...submitted } = candidate;
-  const { _selfId, ...current } = local;
-  return localSnapshot({ ...submitted, members: submitted.members.map(member => member.id === selectedId
-    ? { ...member, name: current.members.find(item => item.id === member.id)?.name } : member) }) === localSnapshot(current);
-};
 
 export default function useAccountSync({ auth, state, setState, paused = false }) {
   const latest = useRef({ auth, state, paused });
@@ -183,17 +177,17 @@ export default function useAccountSync({ auth, state, setState, paused = false }
     return remote;
   }, [check, setState]);
 
-  const registerGroup = useCallback(async (group, sourceId, allowIdentityChange = false) => {
+  const registerGroup = useCallback(async (group, sourceId) => {
     check(latest.current.auth.signal);
     const body = registrationBody(group, sourceId);
     const source = isLocalGroup(group) ? findLocalGroup(latest.current.state.groups, group.id) : null;
-    if (source && !(allowIdentityChange ? matchesPublication(group, source) : localSnapshot(group) === localSnapshot(source))) throw localConflict();
     const sourceSnapshot = source ? localSnapshot(source) : undefined;
+    if (source && localSnapshot(group) !== sourceSnapshot) throw localConflict();
     const result = await mutate(request => request('/account/groups', { method: 'POST', body }));
     return cache(result, group, sourceSnapshot);
   }, [mutate, cache, check]);
 
-  const createGroup = useCallback(group => registerGroup(group, `create:${group.id}`, true), [registerGroup]);
+  const createGroup = useCallback(group => registerGroup(group, `create:${group.id}`), [registerGroup]);
 
   const addLocalGroup = useCallback(group => {
     const accountId = latest.current.auth.account?.id;
@@ -213,10 +207,10 @@ export default function useAccountSync({ auth, state, setState, paused = false }
   }, [setState]);
 
   const inviteSources = useRef(new Map());
-  const registerShared = useCallback((group, { retry = false } = {}) => {
+  const registerShared = useCallback(group => {
     check(latest.current.auth.signal);
     const key = `${group.id}.${group._shared.token}`;
-    if (!retry || !inviteSources.current.has(key)) inviteSources.current.set(key, `invite:${crypto.randomUUID()}`);
+    if (!inviteSources.current.has(key)) inviteSources.current.set(key, `invite:${crypto.randomUUID()}`);
     return registerGroup(group, inviteSources.current.get(key));
   }, [registerGroup, check]);
 

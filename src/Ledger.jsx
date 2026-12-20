@@ -45,7 +45,7 @@ export const DatedRow = memo(function DatedRow({ group, expense, payment, me, da
   </Row>;
 });
 
-export function GroupInfo({ group, me, money, total, balances, syncLabel, setModal, onExport }) {
+export function GroupInfo({ group, saved, me, money, total, balances, syncLabel, setModal, onExport }) {
   return <Modal title={group.name} subtitle={syncLabel} onClose={() => setModal(null)} className="group-info">
     {group.description && <p className="muted">{group.description}</p>}
     <div className="mini-summary">{t('Total del grupo')}<strong>{money.format(total)} {money.currency}</strong></div>
@@ -56,11 +56,11 @@ export function GroupInfo({ group, me, money, total, balances, syncLabel, setMod
       <Balance value={balances[member.id]} money={money} />
     </div>)}
     <div className="group-options">
-      {group._shared && <button onClick={() => setModal({ type: 'identity' })}><UserRound size={17} />{me ? t('Soy {name}', { name: memberName(group, me) }) : t('Elegir mi nombre')}</button>}
+      {saved && group._shared && <button onClick={() => setModal({ type: 'identity' })}><UserRound size={17} />{me ? t('Soy {name}', { name: memberName(group, me) }) : t('Ver mi saldo')}</button>}
       <button onClick={() => setModal({ type: 'group', group })}><Pencil size={17} />{t('Editar grupo y personas')}</button>
       <button onClick={() => setModal({ type: 'payment', baseGroup: group })}><Plus size={17} />{t('Registrar un pago')}</button>
       <button onClick={() => { onExport(); setModal(null); }}><Download size={17} />{t('Exportar gastos CSV')}</button>
-      <button className="danger" onClick={() => setModal({ type: 'deleteGroup' })}><Trash2 size={17} />{group._shared ? t('Salir del grupo') : t('Eliminar grupo')}</button>
+      {saved && <button className="danger" onClick={() => setModal({ type: 'deleteGroup', group })}><Trash2 size={17} />{group._shared ? t('Salir del grupo') : t('Eliminar grupo')}</button>}
     </div>
     <button className="button primary full-width" onClick={() => setModal({ type: 'share' })}><Share2 size={17} />{t('Compartir')}</button>
   </Modal>;

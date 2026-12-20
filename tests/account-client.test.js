@@ -255,15 +255,13 @@ test('incorporating a stale guest original cannot overwrite newer account-local 
   assert.equal(service.ledgers.size, 1);
 });
 
-test('publishing the current local group accepts the selected member name and identity change', async () => {
+test('sharing a stale draft cannot rename a participant in the current local group', async () => {
   const service = cloud(), source = local();
   const a = await mount(service.auth(), { version: 1, activeGroupId: source.id, groups: [source] });
   const submitted = { ...source, _selfId: 'ana', members: source.members.map(member => member.id === 'ana' ? { ...member, name: 'Anita' } : member) };
-  await act(async () => a.current.account.createGroup(submitted));
-  assert.equal(a.current.state.groups.length, 1);
-  assert.ok(a.current.state.groups[0]._account);
-  assert.equal(a.current.state.groups[0]._selfId, 'ana');
-  assert.equal(a.current.state.groups[0].members[1].name, 'Anita');
+  await act(async () => assert.rejects(a.current.account.createGroup(submitted), { code: 'local_conflict' }));
+  assert.deepEqual(a.current.state.groups, [source]);
+  assert.equal(service.ledgers.size, 0);
 });
 
 test('a publication response preserves edits made during its request and keeps its remote registration', async () => {
@@ -468,17 +466,15 @@ test('pending approval permits one guest shared group and its edits without an a
   auth.request = () => assert.fail('pending users must use anonymous sharing, not account routes');
   const app = await mount(auth, { version: 1, activeGroupId: source.id, groups: [source, second] });
   let shared;
-  await act(async () => { shared = await app.current.ledger.shareGroup(source, 'Raúl', 'you'); });
+  await act(async () => { shared = await app.current.ledger.shareGroup(source); });
   assert.equal(shared._account, undefined);
   assert.equal(service.ledgers.size, 1);
   assert.equal(service.directories.size, 0);
   await act(async () => app.current.ledger.saveGroup({ ...shared, expenses: [expense('pending-expense')] }, shared));
-  await act(async () => app.current.ledger.joinGroup(shared._shared));
+  await act(async () => app.current.ledger.openInvite(shared._shared));
   assert.equal(app.current.state.groups.filter(group => group._shared).length, 1);
   assert.equal(app.current.state.groups[0].expenses.length, 1);
-  await act(async () => assert.rejects(app.current.ledger.shareGroup(second, 'Raúl', 'you'), { code: 'shared_group_limit' }));
-  await act(async () => app.current.ledger.joinGroup({ ...shared._shared, id: crypto.randomUUID() }));
-  assert.match(app.current.ledger.joinState.error, /1 grupo compartido/);
+  await act(async () => assert.rejects(app.current.ledger.shareGroup(second), { code: 'shared_group_limit' }));
   assert.equal(service.ledgers.size, 1);
   await act(async () => { auth.expire(); app.current.setAuth({ ...auth }); });
   const before = app.current.state.groups.find(group => group.id === shared.id);
@@ -496,7 +492,7 @@ test('a guest publication survives pending sign-in expiry and sign-out without l
     return originalFetch(url, options);
   };
   let publishing;
-  await act(async () => { publishing = app.current.ledger.shareGroup(source, 'Raúl', 'you'); });
+  await act(async () => { publishing = app.current.ledger.shareGroup(source); });
   const controller = new AbortController();
   const pending = { account: { id: 'pending' }, session: { expiresAt: Date.now() + 60000 }, access: { status: 'pending', isAdmin: false }, signal: controller.signal, request: auth.request };
   await act(async () => app.current.setAuth(pending));
@@ -688,20 +684,45 @@ test('identity and removal conflicts update account metadata even while a form p
   assert.equal(a.current.state.groups.length, 0);
 });
 
+test('a visitor can post expenses without joining and later save the group to an account without a member ID', async () => {
+  const service = cloud(), owner = await mount(service.auth('owner'));
+  await act(async () => owner.current.account.createGroup(local()));
+  const group = owner.current.state.groups[0];
+  const visitor = await mount({ account: null, session: null });
+  await act(async () => visitor.current.ledger.openInvite(group._shared));
+  const preview = visitor.current.ledger.preview;
+  const meal = { ...expense('meal'), paidBy: 'ana' };
+  await act(async () => visitor.current.ledger.saveGroup({ ...preview, expenses: [meal], _lastPaidBy: 'ana' }, preview));
+  assert.deepEqual(visitor.current.state.groups, []);
+  assert.equal(visitor.current.ledger.preview._lastPaidBy, 'ana');
+  const device = await mount(service.auth('viewer'));
+  await act(async () => device.current.ledger.openInvite(group._shared));
+  assert.deepEqual(device.current.state.groups, []);
+  assert.deepEqual(device.current.ledger.preview.expenses, [meal]);
+  assert.equal(device.current.ledger.preview._lastPaidBy, undefined);
+  await act(async () => device.current.ledger.joinGroup());
+  assert.equal(device.current.ledger.preview, null);
+  const other = await mount(service.auth('viewer'));
+  assert.deepEqual(other.current.state.groups.map(item => item.id), [group.id]);
+  assert.equal(other.current.state.groups[0]._selfId, undefined);
+  assert.deepEqual(other.current.state.groups[0].members, group.members);
+});
+
 test('explicit rejoin after another device leaves gets a fresh operation and preserves updated identity', async () => {
   const service = cloud(), a = await mount(service.auth());
   let created;
   await act(async () => { created = await a.current.account.createGroup(local()); });
   const b = await mount(service.auth());
   const capability = created._shared;
-  await act(async () => a.current.ledger.joinGroup(capability));
+  await act(async () => a.current.ledger.openInvite(capability));
   await act(async () => b.current.account.leaveGroup(b.current.state.groups[0]));
   await act(async () => a.current.account.refresh());
   assert.equal(a.current.state.groups.length, 0);
-  await act(async () => a.current.ledger.joinGroup(capability));
+  await act(async () => a.current.ledger.openInvite(capability));
+  await act(async () => a.current.ledger.joinGroup());
   assert.equal(a.current.state.groups[0].id, capability.id);
   await act(async () => a.current.account.chooseIdentity(a.current.state.groups[0], 'ana'));
-  await act(async () => a.current.ledger.joinGroup(capability));
+  await act(async () => a.current.ledger.openInvite(capability));
   assert.equal(a.current.ledger.joinState, null);
   assert.equal(a.current.state.groups[0]._selfId, 'ana');
 });
@@ -716,7 +737,8 @@ test('invitation registration never rewinds a ledger newer than its first GET', 
     return request(path, options);
   };
   const device = await mount(auth);
-  await act(async () => device.current.ledger.joinGroup(group._shared));
+  await act(async () => device.current.ledger.openInvite(group._shared));
+  await act(async () => device.current.ledger.joinGroup());
   assert.equal(device.current.state.groups[0].name, 'Latest during join');
   assert.equal(device.current.state.groups[0]._shared.revision, 2);
 });

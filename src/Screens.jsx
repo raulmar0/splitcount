@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight, ChevronDown, Download, FileJson, HelpCircle, House, Moon, Pizza, Plane, Plus, RefreshCw, Sun, Upload, Users, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Archive, ArchiveRestore, ArrowRight, ChevronDown, Download, Ellipsis, FileJson, HelpCircle, House, Moon, Pizza, Plane, Plus, RefreshCw, Sun, Trash2, Upload, Users, X } from 'lucide-react';
 import { calculateBalances } from './domain.js';
 import { groupMoney, parseRate } from './currency.js';
 import { selfMemberId } from './groups.js';
@@ -31,29 +31,79 @@ export function PwaBanner({ pwa, showInstall }) {
   </section>;
 }
 
-export function GroupList({ groups, preference, onOpen }) {
+function GroupRow({ group, open, onToggle, onArchive, onDelete, children }) {
+  const start = useRef(null);
+  const moved = useRef(false);
+  const [drag, setDrag] = useState(null);
+  function down(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    start.current = { x: event.clientX, y: event.clientY, id: event.pointerId, width: event.currentTarget.lastElementChild.offsetWidth };
+    moved.current = false;
+  }
+  function move(event) {
+    if (start.current?.id !== event.pointerId) return;
+    if (!event.buttons) { start.current = null; setDrag(null); return; }
+    const dx = start.current.x - event.clientX;
+    if (!moved.current) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dx) <= Math.abs(start.current.y - event.clientY)) { start.current = null; return; }
+      moved.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    setDrag(Math.min(1, Math.max(0, (open ? 1 : 0) + dx / start.current.width)));
+  }
+  function end(event) {
+    if (start.current?.id !== event.pointerId) return;
+    const dx = start.current.x - event.clientX;
+    if (event.type === 'pointerup' && moved.current && Math.abs(dx) >= 40) onToggle(dx > 0);
+    setDrag(null);
+    start.current = null;
+  }
+  const ArchiveIcon = group._archived ? ArchiveRestore : Archive;
+  return <div className={`group-row${open ? ' revealed' : ''}${drag !== null ? ' dragging' : ''}`}
+    style={{ '--reveal': drag ?? (open ? 1 : 0) }} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+    onClickCapture={event => { if (event.detail && moved.current) event.stopPropagation(); }}
+    onKeyDown={event => { if (event.key === 'Escape') onToggle(false); }}>
+    {children}
+    <button className="icon-button group-more" aria-label={t('Opciones de {name}', { name: group.name })} aria-expanded={open} onClick={() => onToggle(!open)}><Ellipsis size={19} /></button>
+    <div className="group-actions" inert={!open} aria-hidden={!open}>
+      <button onClick={() => { onToggle(false); onArchive(group); }}><ArchiveIcon size={19} />{t(group._archived ? 'Desarchivar' : 'Archivar')}</button>
+      <button className="danger" onClick={() => { onToggle(false); onDelete(group); }}><Trash2 size={19} />{t('Eliminar')}</button>
+    </div>
+  </div>;
+}
+
+export function GroupList({ groups, preference, onOpen, onArchive, onDelete, revealed, setRevealed }) {
   return <div className="group-cards">{groups.map(group => {
     const self = selfMemberId(group);
     const balance = self ? calculateBalances(group)[self] : null;
     const money = groupMoney(group, preference);
     const Icon = /🏡|🏠/.test(group.emoji) ? House : /🌵|✈|🏖/.test(group.emoji) ? Plane : /🍕|🍽/.test(group.emoji) ? Pizza : Users;
-    return <button className="group-card" key={group.id} onClick={() => onOpen(group)}>
+    const card = <button className="group-card" key={group.id} onClick={() => revealed ? setRevealed(null) : onOpen(group)}>
       <span className="group-card-mark"><Icon size={22} strokeWidth={1.7} /></span>
       <span className="group-card-main"><strong>{group.name}</strong><small>
-        {t('{count} personas', { count: group.members.length })} · {money.currency} · {group._shared ? t('Compartido') : t('Local')}{group.isDemo ? t(' · Ejemplo') : ''}
+        {t('{count} personas', { count: group.members.length })} · {money.currency}<span> · {group._shared ? t('Compartido') : t('Local')}{group.isDemo ? t(' · Ejemplo') : ''}</span>
       </small></span>
-      <span className="group-card-balance"><small>{balance === null ? t('Elegir nombre') : balanceLabel(balance)}</small>
+      {balance !== null && <span className="group-card-balance"><small>{balanceLabel(balance)}</small>
         {!!balance && <Balance value={balance} money={money} />}
-      </span>
+      </span>}
     </button>;
+    return onArchive ? <GroupRow key={group.id} group={group} open={revealed === group.id} onToggle={open => setRevealed(open ? group.id : null)}
+      onArchive={onArchive} onDelete={onDelete}>{card}</GroupRow> : card;
   })}</div>;
 }
 
-export function HomeScreen({ groups, preference, onOpen, onCreate, onAdd }) {
+export function HomeScreen({ groups, archived, preference, onOpen, onCreate, onAdd, onArchive, onDelete }) {
+  const [revealed, setRevealed] = useState(null);
+  const list = { preference, onOpen: item => onOpen(item.id), onArchive, onDelete, revealed, setRevealed };
   return <section className="mobile-home"><div className="home-heading"><h1>{t('Tus grupos')}</h1>
-    {!!groups.length && <button className="text-button" onClick={onCreate}><Plus size={18} />{t('Nuevo grupo')}</button>}</div>
-    {groups.length ? <><GroupList groups={groups} preference={preference} onOpen={item => onOpen(item.id)} />
-      <footer className="action-bar"><button className="button primary" onClick={onAdd}><Plus size={20} />{t('Añadir gasto')}</button></footer>
+    {!!(groups.length || archived.length) && <button className="text-button" onClick={onCreate}><Plus size={18} />{t('Nuevo grupo')}</button>}</div>
+    {groups.length || archived.length ? <><GroupList groups={groups} {...list} />
+      {!!archived.length && <details className="archived-groups">
+        <summary onClick={() => setRevealed(null)}><Archive size={17} />{t('Archivados')} ({archived.length})<ChevronDown size={17} /></summary>
+        <GroupList groups={archived} {...list} />
+      </details>}
+      {!!groups.length && <footer className="action-bar"><button className="button primary" onClick={onAdd}><Plus size={20} />{t('Añadir gasto')}</button></footer>}
     </> : <div className="home-empty"><Users size={32} /><h2>{t("Un grupo para cada plan")}</h2><p>{t("Añade a quienes participan y registra el primer gasto.")}</p><button className="button primary" onClick={onCreate}><Plus size={18} />{t("Crear grupo")}</button></div>}
   </section>;
 }

@@ -11,7 +11,7 @@ import ExpenseForm from './ExpenseForm.jsx';
 import { moneyInput, todayInMonterrey } from './expense-draft.js';
 import useAppNavigation from './useAppNavigation.js';
 import { GroupList, HomeScreen, PwaBanner, SettingsScreen } from './Screens.jsx';
-import { ShareDialog, IdentityDialog, JoinDialog } from './Sharing.jsx';
+import { ShareDialog, IdentityDialog, JoinDialog, InvitationBar } from './Sharing.jsx';
 import { loadTheme, saveTheme } from './themes.js';
 import useGroupSync from './useGroupSync.js';
 import useGoogleAuth from './useGoogleAuth.js';
@@ -94,7 +94,7 @@ function ConfirmDialog({ title, message, label = t("Eliminar"), onConfirm, onClo
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   async function confirm() { setBusy(true);setError('');try { await onConfirm(); } catch(error) {setError(error.message);} finally {setBusy(false);} }
-  return <Modal title={title} onClose={onClose} closeDisabled={busy}><p className="confirm-message">{message}</p>{error && <p className="form-error" role="alert">{t(error)}</p>}<div className="modal-actions"><button className="button secondary" onClick={onClose} disabled={busy}>{t("Cancelar")}</button><button className="button destructive" onClick={confirm} disabled={busy}>{busy ? t("Guardando…") : label}</button></div></Modal>;
+  return <Modal className="compact-dialog" title={title} onClose={onClose} closeDisabled={busy}><p className="confirm-message">{message}</p>{error && <p className="form-error" role="alert">{t(error)}</p>}<div className="modal-actions"><button className="button secondary" onClick={onClose} disabled={busy}>{t("Cancelar")}</button><button className="button destructive" onClick={confirm} disabled={busy}>{busy ? t("Guardando…") : label}</button></div></Modal>;
 }
 
 function EmptyState({ filtered }) {
@@ -134,7 +134,14 @@ function Workspace({ auth, pwa }) {
   const [preference, setPreference] = useState(loadCurrency);
   const [tab, setTab] = useState('expenses');
   const overlayHistory = useRef(null);
-  const { screen, navigate, openGroup, goBack } = useAppNavigation({state,setState,onPop:handleOverlayBack});
+  const { status: syncStatus, error: syncError, joinState, preview, openInvite, joinGroup, dismissJoin, retrySync, saveGroup, shareGroup } = useGroupSync({
+    state, setState, enabled: groupSyncEnabled, disabledReason, signal: groupSyncSignal,
+    registerShared: accountId ? remote => accountSync.registerShared(remote) : undefined,
+    onPreview: () => { setTab('expenses'); setModal(null); },
+    onJoined: remote => { openGroup(remote.id, { replace: true }); setTab('expenses'); },
+  });
+  const { screen: route, navigate, openGroup, goBack } = useAppNavigation({ state, setState, onPop: handleOverlayBack, onNavigate: dismissJoin });
+  const screen = preview ? 'group' : route;
   const adminIntentHandled = useRef(false);
   useEffect(() => {
     if (!adminIntentHandled.current && new URLSearchParams(globalThis.location?.search).get('admin') === '1') {
@@ -157,7 +164,8 @@ function Workspace({ auth, pwa }) {
   const [filtersOpen,setFiltersOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const importRef = useRef(null);
-  const group = state.groups.find(g => g.id === state.activeGroupId) || state.groups[0];
+  const activeGroups = state.groups.filter(item => !item._archived);
+  const group = preview ?? state.groups.find(g => g.id === state.activeGroupId) ?? state.groups[0];
   const visibleGroup = screen === 'group' ? group : null;
   const balances = useMemo(() => visibleGroup ? calculateBalances(visibleGroup) : {}, [visibleGroup]);
   const money = useMemo(() => visibleGroup && groupMoney(visibleGroup, preference), [visibleGroup, preference, locale]);
@@ -173,18 +181,15 @@ function Workspace({ auth, pwa }) {
     setSort('recent');
   }
   useEffect(clearSearch, [visibleGroup?.id]);
-  const registerSharedRef = useRef(null);
-  const { status: syncStatus, error: syncError, joinState, joinGroup, dismissJoin, retrySync, saveGroup, shareGroup } = useGroupSync({ state, setState, enabled: groupSyncEnabled, disabledReason, signal: groupSyncSignal, registerShared: accountId ? (remote, options) => registerSharedRef.current(remote, options) : undefined, onJoined: remote => { openGroup(remote.id,{replace:true}); setTab('expenses'); setQuery(''); setCategory('all'); setModal(remote._selfId ? null : { type: 'identity' }); } });
   const accountSync = useAccountSync({ auth, state, setState, paused: !!modal || !!joinState });
-  registerSharedRef.current = accountSync.registerShared;
   const checkedGuestGroups = useRef(false);
   useEffect(() => {
     if (checkedGuestGroups.current || !canSyncAccount || accountSync.status !== 'synced' || accountSync.busy) return;
-    if (modal || joinState || filtersOpen) return;
+    if (modal || joinState || filtersOpen || screen !== 'groups') return;
     checkedGuestGroups.current = true;
     const groups = guestImportOffer(accountId, state.groups);
     if (groups.length) setModal({ type: 'accountImport', groups });
-  }, [accountId, canSyncAccount, accountSync.status, accountSync.busy, state.groups, modal, joinState, filtersOpen]);
+  }, [accountId, canSyncAccount, accountSync.status, accountSync.busy, state.groups, modal, joinState, filtersOpen, screen]);
   function closeAccountImport() {
     rememberGuestOffer(accountId, modal.groups);
     setModal(null);
@@ -204,15 +209,48 @@ function Workspace({ auth, pwa }) {
     if(globalThis.document?.querySelector('dialog[open][data-close-disabled="true"]'))return false;
     if (modal?.type === 'accountImport') closeAccountImport();
     else setModal(null);
-    setFiltersOpen(false);dismissJoin();return false;
+    setFiltersOpen(false);
+    if (joinState) dismissJoin();
+    return false;
   }
   const updateGroup = (updated, before = group) => saveGroup(updated, before);
   useEffect(() => { document.documentElement.dataset.theme = theme; saveTheme(theme); }, [theme]);
   const syncLabel = group?._shared ? ({synced:t("Grupo sincronizado"),pending:t("Sincronizando…"),offline:t("Sin conexión"),error:t("No se pudo sincronizar")}[syncStatus] || t("Conectando…")) : storageError ? t("Cambios sin guardar") : t("Guardado en este dispositivo");
-  function openExpenseFor(selected) { selectGroup(selected.id); setModal(selected._shared && !selected._selfId ? {type:'identity',afterIdentity:'expense'} : {type:'expense',baseGroup:selected}); }
-  function addExpense() { if(screen !== 'group') {setModal(state.groups.length ? {type:'chooseGroup'} : {type:'group'});return;} setModal(group._shared && !group._selfId ? {type:'identity',afterIdentity:'expense'} : {type:'expense',baseGroup:group}); }
-  async function chooseIdentity(id) { const chosen=accountId ? await accountSync.chooseIdentity(group,id) : {...group,_selfId:id};if(!accountId)setState(current => ({...current,groups:current.groups.map(item => item.id === group.id ? {...item,_selfId:id} : item)}));setModal(modal?.afterIdentity === 'expense' ? {type:'expense',baseGroup:chosen} : null); }
-  async function addIdentity(name) { const id=uid();const saved=await updateGroup({...group,members:[...group.members,{id,name}]});const chosen=accountId ? await accountSync.chooseIdentity(saved,id) : {...saved,_selfId:id};if(!accountId)setState(current => ({...current,groups:current.groups.map(item => item.id === group.id ? {...item,_selfId:id} : item)}));setModal(modal?.afterIdentity === 'expense' ? {type:'expense',baseGroup:chosen} : null); }
+  function openExpenseFor(selected) { selectGroup(selected.id); setModal({ type: 'expense', baseGroup: selected }); }
+  function addExpense() { setModal(screen === 'group' ? { type: 'expense', baseGroup: group } : { type: 'chooseGroup' }); }
+  async function chooseIdentity(id) {
+    if (accountId) await accountSync.chooseIdentity(group, id);
+    else setState(current => ({ ...current, groups: current.groups.map(item => item.id === group.id ? { ...item, _selfId: id } : item) }));
+    setModal(null);
+  }
+  async function saveGroupForm(saved, storage, invite) {
+    let result = saved;
+    if (modal.group) result = await updateGroup(saved, modal.group);
+    else if (accountId && storage === 'shared') {
+      assertSharedGroupCapacity(state.groups, [sharedCreationId(state.groups, saved.id)], true);
+      result = await accountSync.createGroup(saved);
+    } else if (accountId) result = accountSync.addLocalGroup(saved);
+    else setState(current => ({ ...current, activeGroupId: saved.id, groups: [...current.groups, saved] }));
+    if (!preview || !modal.group) openGroup(result.id, { replace: !!modal.group });
+    setTab('expenses'); clearSearch();
+    setModal(invite ? { type: 'share' } : null);
+    if (!invite) setToast(modal.group ? t('Grupo actualizado.') : t('Grupo creado.'));
+  }
+  function toggleArchive(selected) {
+    setState(current => ({ ...current, groups: current.groups.map(item => item.id === selected.id ? { ...item, _archived: !item._archived } : item) }));
+    setToast(selected._archived ? t('Grupo desarchivado') : t('Grupo archivado'));
+  }
+  const deleting = modal?.type === 'deleteGroup' && modal.group;
+  async function deleteGroup() {
+    if (deleting._account) await accountSync.leaveGroup(deleting);
+    else setState(current => {
+      const groups = current.groups.filter(item => item.id !== deleting.id);
+      return { ...current, groups, activeGroupId: current.activeGroupId === deleting.id ? groups[0]?.id ?? null : current.activeGroupId };
+    });
+    if (screen === 'group') navigate('groups', { replace: true });
+    setModal(null);
+    setToast(deleting._account ? t('Saliste del grupo en tu cuenta.') : deleting._shared ? t('Saliste del grupo en este dispositivo.') : t('Grupo eliminado.'));
+  }
   function selectGroup(id) { openGroup(id); setTab('expenses'); clearSearch(); }
   function exportFile(data, filename, type) { const url = URL.createObjectURL(new Blob([data], { type })); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   function exportJSON() { exportFile(JSON.stringify(state, null, 2), 'splitcount-respaldo.json', 'application/json'); setToast(t("Respaldo descargado. Tus planes, a salvo.")); }
@@ -256,7 +294,7 @@ function Workspace({ auth, pwa }) {
 
       <nav className="main-nav" aria-label={t("Navegación principal")}><button className={screen === 'groups' || screen === 'group' ? 'active' : ''} onClick={() => navigate('groups')}><LayoutGrid size={19} />{t("Tus grupos")}</button><button className={screen === 'settings' ? 'active' : ''} onClick={() => navigate('settings')}><Settings size={19} />{t("Ajustes")}</button></nav>
       <div className="sidebar-section"><span>{t("Tus grupos")}</span><button className="icon-button" aria-label={t("Crear grupo")} onClick={() => { setModal({ type: 'group' }); }}><Plus size={17} /></button></div>
-      <div className="group-nav">{state.groups.map(g => <button key={g.id} className={g.id === group?.id ? 'selected' : ''} onClick={() => selectGroup(g.id)}><span className={`group-emoji ${g.id === 'oaxaca' ? 'sand' : g.id === 'casa' ? 'sage' : 'rose'}`}>{g.name.split(' ').filter(word => word.length > 2).slice(0,2).map(word => word[0]).join('')}</span><span>{g.name}</span>{g.id === group?.id && <span className="selected-dot" />}</button>)}</div>
+      <div className="group-nav">{activeGroups.map(g => <button key={g.id} className={g.id === group?.id ? 'selected' : ''} onClick={() => selectGroup(g.id)}><span className={`group-emoji ${g.id === 'oaxaca' ? 'sand' : g.id === 'casa' ? 'sage' : 'rose'}`}>{g.name.split(' ').filter(word => word.length > 2).slice(0,2).map(word => word[0]).join('')}</span><span>{g.name}</span>{g.id === group?.id && <span className="selected-dot" />}</button>)}</div>
       <button className="new-group" onClick={() => { setModal({ type: 'group' }); }}><Plus size={16} />{t("Crear un grupo")}</button>
       <div className="sidebar-bottom"><button className="help-link" onClick={() => setModal({ type: 'help' })}><HelpCircle size={18} />{t("Cómo funciona")}<ArrowUpRight size={15} /></button>
         <div className="profile">{accountStatus}
@@ -268,7 +306,7 @@ function Workspace({ auth, pwa }) {
     <div className="workspace">
       <header className={`topbar topbar-${screen}`}>
         {visibleGroup ? <>
-          <button className="icon-button" aria-label={t('Volver')} onClick={goBack}><ArrowLeft size={20} /></button>
+          <button className="icon-button" aria-label={t('Volver')} onClick={preview ? () => navigate('groups', { replace: true }) : goBack}><ArrowLeft size={20} /></button>
           <h1><button className="group-heading" title={t('Opciones del grupo')} onClick={() => setModal({ type: 'info' })}>
             {group.name}<small>{t('{count} personas', { count: group.members.length })} · {money.currency}</small>
           </button></h1>
@@ -285,13 +323,15 @@ function Workspace({ auth, pwa }) {
         </>}
       </header>
       <main>
-        <PwaBanner pwa={pwa} showInstall={screen !== 'settings'} />
+        <PwaBanner pwa={pwa} showInstall={screen !== 'settings' && !preview} />
+        {canSyncAccount && !auth.remembered && screen !== 'settings' && <p className="sync-error-banner" role="status">{t('Este navegador no pudo recordar tu sesión. Tendrás que volver a entrar al recargar.')}</p>}
         {approvalBlocked && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(disabledReason.message)}<button onClick={() => navigate('settings')}>{t("Ver mi cuenta")}</button></div>}
         {accountId && !auth.session && <div className="sync-error-banner" role="status">{t("Tu sesión venció. Conservamos tus grupos y formularios.")}<button onClick={openSignIn}>{t("Volver a iniciar sesión")}</button></div>}
         {accountId && auth.session && accountSync.error && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(accountSync.error)}<button onClick={() => { void accountSync.refresh(); }}>{t("Reintentar")}</button></div>}
         {accountId && accountSync.status === 'pending' && screen === 'groups' && <p className="account-loading" role="status">{t("Recuperando tus grupos de la cuenta…")}</p>}
         {storageError && <div className="storage-warning" role="alert">{t("No se pudieron guardar los cambios en este navegador. Descarga un respaldo antes de salir.")}<button onClick={exportJSON}>{t("Descargar respaldo")}</button></div>}
-        {screen === 'groups' ? <HomeScreen groups={state.groups} preference={preference} onOpen={selectGroup} onCreate={() => setModal({ type: 'group' })} onAdd={addExpense} />
+        {screen === 'groups' ? <HomeScreen groups={activeGroups} archived={state.groups.filter(item => item._archived)} preference={preference} onOpen={selectGroup} onCreate={() => setModal({ type: 'group' })} onAdd={addExpense}
+          onArchive={toggleArchive} onDelete={group => setModal({ type: 'deleteGroup', group })} />
           : screen === 'settings' ? <SettingsScreen pwa={pwa} theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
             setPreference(next);
             if (!saveCurrency(next)) setToast(t('No se pudo guardar la preferencia en este dispositivo.'));
@@ -299,9 +339,12 @@ function Workspace({ auth, pwa }) {
             auth={auth} accountSync={accountSync} groups={state.groups} sharedCount={countSharedGroups(state.groups)}
             onAddLocal={() => setModal({ type: 'accountImport', groups: loadWorkspace(null).groups })} /> : group ? <>
           {group._shared && (syncStatus === 'offline' || syncStatus === 'error') && <div className="sync-error-banner" role="status"><CloudOff size={17} /><span>{t(syncError) || t("Mostrando la última copia del grupo.")}</span><button onClick={retrySync}>{t("Reintentar")}</button></div>}
+          {preview && <InvitationBar key={preview.id} auth={auth} onSignIn={openSignIn} onAdd={async () => {
+            await joinGroup();
+            setToast(accountId ? t('Grupo guardado en tu cuenta') : t('Guardado en este dispositivo'));
+          }} />}
           {tab === 'expenses' ? <>
-            {me ? <div className="mini-summary">{balanceLabel(myBalance)}<Balance value={myBalance} money={money} unit /></div>
-              : <button className="text-button" onClick={() => setModal({ type: 'identity' })}>{t('Elegir mi nombre')}</button>}
+            {me && <div className="mini-summary">{balanceLabel(myBalance)}<Balance value={myBalance} money={money} unit /></div>}
             <GroupTabs tab={tab} onTab={setTab}>
               <button className="icon-button" aria-label={t('Buscar gastos')} aria-expanded={searchOpen} onClick={searchOpen ? clearSearch : () => setSearchOpen(true)}>
                 {searchOpen ? <X size={20} /> : <Search size={20} />}
@@ -324,36 +367,53 @@ function Workspace({ auth, pwa }) {
               <button className="button primary" onClick={addExpense}><Plus size={20} />{t(group.expenses.length ? 'Añadir gasto' : 'Añadir primer gasto')}</button>
             </footer>
           </> : <Balances key={group.id} group={group} me={me} balances={balances} money={money} dateLabel={dateLabel} modal={modal} setModal={setModal} onTab={setTab} onAdd={addExpense} />}
-          {modal?.type === 'info' && <GroupInfo group={group} me={me} money={money} total={total} balances={balances} syncLabel={syncLabel} setModal={setModal} onExport={exportCSV} />}
+          {modal?.type === 'info' && <GroupInfo group={group} saved={!preview} me={me} money={money} total={total} balances={balances} syncLabel={syncLabel} setModal={setModal} onExport={exportCSV} />}
         </> : <div className="welcome-empty"><h1>{t("Crea tu primer grupo")}</h1><p>{t("Viajes, cenas o el depa. Comparte los momentos")}<br />{t("y reparte los gastos sin complicaciones.")}</p><button className="button primary" onClick={() => setModal({ type: 'group' })}><Plus size={18} />{t("Crear mi primer grupo")}</button><button className="text-button" onClick={() => importRef.current.click()}><Upload size={16} />{t("Importar un respaldo")}</button></div>}
       </main>
     </div>
 
-    {modal?.type === 'signIn' && !user && <Modal className="sign-in-dialog" title={t('Iniciar sesión')}
+    {modal?.type === 'signIn' && !user && <Modal className="compact-dialog" title={t('Iniciar sesión')}
       subtitle={auth.account ? t('Vuelve a entrar con {email}.', { email: auth.account.email }) : t('Recupera tus grupos compartidos.')}
       onClose={() => setModal(null)} closeDisabled={auth.busy} showRenewal={false}>
       <GoogleSignIn auth={auth} theme={theme} />
+      <p className="settings-note">{t('Si no ves tus cuentas, abre Splitcount en el navegador donde usas Google.')}</p>
       {auth.restore === 'guest' && <button className="text-button" onClick={auth.retryRestore}>{t('Recuperar sesión')}</button>}
     </Modal>}
     {modal?.type === 'chooseGroup' && <Modal title={t('¿En qué grupo fue el gasto?')} onClose={() => setModal(null)}>
-      <GroupList groups={state.groups} preference={preference} onOpen={openExpenseFor} />
+      <GroupList groups={activeGroups} preference={preference} onOpen={openExpenseFor} />
     </Modal>}
     {filtersOpen && <Modal title={t("Filtrar y ordenar")} onClose={() => setFiltersOpen(false)}><form className="form-stack filter-form" onSubmit={event => {event.preventDefault();setFiltersOpen(false);}}><label>{t("Categoría")}<CustomSelect aria-label={t("Categoría del filtro")} value={category} onChange={setCategory} options={[{value:"all",label:t("Todas las categorías")},...Object.entries(CATEGORIES).map(([value,cat]) => ({value,label:t(cat.name)}))]} /></label><label>{t("Orden")}<CustomSelect aria-label={t("Orden del filtro")} value={sort} onChange={setSort} options={[{value:"recent",label:t("Más recientes")},{value:"amount",label:t("Mayor importe")}]} /></label><div className="flow-actions"><button className="button secondary" type="button" onClick={() => {setCategory('all');setSort('recent');}}>{t("Restablecer")}</button><button className="button primary" type="submit">{t("Ver resultados")}</button></div></form></Modal>}
 
     <input className="visually-hidden" type="file" accept="application/json,.json" ref={importRef} onChange={importJSON} aria-label={t("Importar respaldo JSON")} tabIndex={-1} />
     {toast && <div className="toast" role="status"><CircleCheck size={19} /><span>{t(toast)}</span><button aria-label={t("Cerrar aviso")} onClick={() => setToast('')}><X size={16} /></button></div>}
-    {joinState && <JoinDialog error={joinState.error} onRetry={() => joinGroup()} onClose={dismissJoin} />}
-    {modal?.type === 'share' && group && <ShareDialog inviteMemberIds={modal.inviteMemberIds} pendingApproval={pendingApproval} group={group} blockedReason={disabledReason?.message} alreadyRegistered={!!accountId && sharedCreationId(state.groups,group.id) !== group.id} sharedCount={countSharedGroups(state.groups)} signedIn={!!accountId} onSignIn={() => {setModal(null);navigate('settings');}} onClose={() => setModal(null)} onShare={async (name,selfId) => { const shared=accountId ? await accountSync.createGroup({...group,_selfId:selfId,members:group.members.map(member => member.id === selfId ? {...member,name} : member)}) : await shareGroup(group,name,selfId);openGroup(shared.id,{replace:true});setToast(t("El grupo ya se puede compartir.")); }} />}
-    {modal?.type === 'identity' && group && <IdentityDialog group={group} onChoose={chooseIdentity} onAdd={addIdentity} onClose={() => setModal(null)} />}
-    {modal?.type === 'expense' && group && <ExpenseForm preference={preference} group={modal.baseGroup || group} expense={modal.expense} onClose={() => setModal(null)} onSave={async expense => { const base = modal.baseGroup || group; await updateGroup({ ...base, expenses: modal.expense ? base.expenses.map(exp => exp.id === expense.id ? expense : exp) : [expense, ...base.expenses] },base); setModal(null); setToast(modal.expense ? t("Gasto actualizado.") : t("Gasto añadido.")); }} />}
-    {modal?.type === 'group' && <GroupForm defaultCurrency={preference.currency} pendingApproval={pendingApproval} canShare={canSyncAccount} group={modal.group} selfName={auth.account?.name} signedIn={!!accountId} accountGroups={state.groups} sharedCount={countSharedGroups(state.groups)} onClose={() => setModal(null)} onSave={async (saved,storage, {inviteMemberIds = []} = {}) => { let result=saved;if(modal.group) { result=await updateGroup(saved,modal.group); } else if(accountId && storage === 'shared') { assertSharedGroupCapacity(state.groups,[sharedCreationId(state.groups,saved.id)],true);result=await accountSync.createGroup(saved); } else if(accountId) { result=accountSync.addLocalGroup(saved); } else { setState(s => ({ ...s, activeGroupId: saved.id, groups: [...s.groups, saved] })); } openGroup(result.id,{replace:!!modal.group});setTab('expenses');setCategory('all');setQuery('');setModal(inviteMemberIds.length ? {type:'share',inviteMemberIds} : null);setToast(modal.group ? t("Grupo actualizado.") : t("Grupo creado.")); }} />}
+    {joinState && <JoinDialog error={joinState.error} onRetry={() => openInvite()} onClose={() => navigate('groups', { replace: true })} />}
+    {modal?.type === 'share' && group && <ShareDialog pendingApproval={pendingApproval} group={group} blockedReason={disabledReason?.message}
+      alreadyRegistered={!!accountId && sharedCreationId(state.groups, group.id) !== group.id} sharedCount={countSharedGroups(state.groups)} signedIn={!!accountId}
+      onSignIn={() => { setModal(null); navigate('settings'); }} onClose={() => setModal(null)} onShare={async () => {
+        const shared = accountId ? await accountSync.createGroup(group) : await shareGroup(group);
+        openGroup(shared.id, { replace: true });
+      }} />}
+    {modal?.type === 'identity' && group && <IdentityDialog group={group} onChoose={chooseIdentity} onClose={() => setModal(null)} />}
+    {modal?.type === 'expense' && group && <ExpenseForm preference={preference} group={modal.baseGroup} expense={modal.expense} onClose={() => setModal(null)} onSave={async expense => {
+      const base = modal.baseGroup;
+      const expenses = modal.expense ? base.expenses.map(exp => exp.id === expense.id ? expense : exp) : [expense, ...base.expenses];
+      await updateGroup({ ...base, expenses, ...(!modal.expense && { _lastPaidBy: expense.paidBy }) }, base);
+      setModal(null); setToast(modal.expense ? t('Gasto actualizado.') : t('Gasto añadido.'));
+    }} />}
+    {modal?.type === 'group' && <GroupForm defaultCurrency={preference.currency} pendingApproval={pendingApproval} canShare={canSyncAccount} group={modal.group} selfName={auth.account?.name} signedIn={!!accountId} accountGroups={state.groups} sharedCount={countSharedGroups(state.groups)} onClose={() => setModal(null)} onSave={saveGroupForm} />}
     {modal?.type === 'payment' && group && <PaymentForm preference={preference} group={modal.baseGroup || group} transfer={modal.transfer} onClose={() => setModal(null)} onSave={async payment => { const base=modal.baseGroup||group;await updateGroup({ ...base, settlements: [payment, ...base.settlements] },base); setModal(null); setToast(t("Pago registrado.")); }} />}
     {modal?.type === 'detail' && <ExpenseDetail preference={preference} group={modal.baseGroup || group} expense={modal.expense} onClose={() => setModal(null)} onEdit={() => setModal({ ...modal,type: 'expense' })} onDelete={() => setModal({ ...modal,type: 'deleteExpense' })} />}
     {modal?.type === 'deleteExpense' && <ConfirmDialog title={t("¿Eliminar este gasto?")} message={t(group._shared ? 'Se eliminará “{title}” y se recalcularán los balances para todo el grupo.' : 'Se eliminará “{title}” y se recalcularán los balances.', { title: modal.expense.title })} onClose={() => setModal({ ...modal,type: 'detail' })} onConfirm={async () => { const base=modal.baseGroup || group; await updateGroup({ ...base, expenses: base.expenses.filter(exp => exp.id !== modal.expense.id) },base); setModal(null); setToast(t("Gasto eliminado.")); }} />}
-    {modal?.type === 'deleteGroup' && <ConfirmDialog title={group._shared ? t("¿Salir de este grupo?") : t("¿Eliminar este grupo?")} message={accountId && group._shared ? t('“{name}” se quitará de tu cuenta en todos tus dispositivos. Los demás conservarán su acceso; puedes volver con el enlace.', { name: group.name }) : group._shared ? t('“{name}” se quitará de este dispositivo. Los demás conservarán su acceso; puedes volver con el enlace.', { name: group.name }) : t('“{name}” y sus movimientos se eliminarán de este dispositivo. Puedes descargar un respaldo antes.', { name: group.name })} label={group._shared ? t("Salir del grupo") : t("Eliminar")} onClose={() => setModal(null)} onConfirm={async () => { if(accountId && group._shared)await accountSync.leaveGroup(group);else setState(current => {const groups=current.groups.filter(g => g.id!==group.id);return {...current,groups,activeGroupId:groups[0]?.id||null};}); navigate('groups',{replace:true});setModal(null);setToast(accountId && group._shared ? t("Saliste del grupo en tu cuenta.") : group._shared ? t("Saliste del grupo en este dispositivo.") : t("Grupo eliminado.")); }} />}
+    {deleting && <ConfirmDialog title={t(deleting._shared ? '¿Salir de este grupo?' : '¿Eliminar este grupo?')}
+      message={t(deleting._account ? '“{name}” se quitará de tu cuenta en todos tus dispositivos. Los demás conservarán su acceso; puedes volver con el enlace.'
+        : deleting._shared ? '“{name}” se quitará de este dispositivo. Los demás conservarán su acceso; puedes volver con el enlace.'
+          : '“{name}” y sus movimientos se eliminarán de este dispositivo. Puedes descargar un respaldo antes.', { name: deleting.name })}
+      label={t(deleting._shared ? 'Salir del grupo' : 'Eliminar')} onClose={() => setModal(null)} onConfirm={deleteGroup} />}
     {modal?.type === 'deletePayment' && <ConfirmDialog title={t("¿Eliminar este pago?")} message={t("Los balances volverán a incluir el importe de este pago.")} onClose={() => setModal(null)} onConfirm={async () => { await updateGroup({ ...group, settlements: group.settlements.filter(p => p.id !== modal.payment.id) }); setModal(null); setToast(t("Pago eliminado.")); }} />}
     {modal?.type === 'import' && <ConfirmDialog title={t("Tu respaldo está listo.")} message={accountId ? t('Se añadirán {shared} grupos compartidos a tu cuenta y {local} locales a este navegador, sin borrar los existentes. Los compartidos cuentan dentro del límite de 6; los locales son ilimitados. Si falla una incorporación, las anteriores se conservan.', { shared: modal.data.groups.filter(item => item._shared).length, local: modal.data.groups.filter(item => !item._shared).length }) : t('Se importarán {count} grupos. Esto reemplazará los datos actuales de este dispositivo. Descarga un respaldo primero si quieres conservarlos.', { count: modal.data.groups.length })} label={accountId ? t("Añadir a mi cuenta") : t("Importar respaldo")} onClose={() => setModal(null)} onConfirm={async () => { if(accountId) {await accountSync.restoreBackup(modal.data.groups);} else {assertSharedGroupCapacity([],modal.data.groups.filter(item => item._shared).map(item => item.id));setState(modal.data);}navigate('groups',{replace:true});setTab('expenses'); setQuery(''); setCategory('all'); setModal(null); setToast(t("Respaldo importado. Todo en su lugar.")); }} />}
     {modal?.type === 'accountImport' && <AccountImportDialog email={auth.account.email} groups={missingGuestGroups(modal.groups, state.groups)} sharedCount={countSharedGroups(state.groups)} onClose={closeAccountImport} onImport={importGuestGroups} />}
-    {modal?.type === 'help' && <Modal title={t("Compartir, así de fácil.")} subtitle={t("Tres pasos para que las cuentas no se interpongan.")} onClose={() => setModal(null)}><div className="help-steps">{[[t("Armen el grupo"), t("Ponle nombre al plan y añade a las personas que lo comparten.")], [t("Anoten los gastos"), t("Elige quién pagó y reparte por igual o con importes exactos.")], [t("Queden a mano"), t("Splitcount calcula quién debe a quién. Registren los pagos que hagan por fuera.")]].map(([title, text]) => <div key={title}><div><h3>{t(title)}</h3><p>{t(text)}</p></div></div>)}</div><p className="info-note"><ShieldCheck size={19} />{t("Usa Compartir para activar la sincronización de un grupo e invitar por enlace. Cada persona elige su nombre para ver su saldo. Tu espacio empieza vacío: tú eliges los grupos y los gastos que añades.")}</p><button className="button primary full-width" onClick={() => setModal(null)}>{t("Vamos al plan")}<ArrowRight size={17} /></button></Modal>}
+    {modal?.type === 'help' && <Modal title={t("Compartir, así de fácil.")} subtitle={t("Tres pasos para que las cuentas no se interpongan.")} onClose={() => setModal(null)}><div className="help-steps">{[[t("Armen el grupo"), t("Ponle nombre al plan y añade a las personas que lo comparten.")], [t("Anoten los gastos"), t("Elige quién pagó y reparte por igual o con importes exactos.")], [t("Queden a mano"), t("Splitcount calcula quién debe a quién. Registren los pagos que hagan por fuera.")]].map(([title, text]) => <div key={title}><div><h3>{t(title)}</h3><p>{t(text)}</p></div></div>)}</div>
+      <p className="info-note"><ShieldCheck size={19} />{t('Quien tenga el enlace puede ver y editar los gastos sin identificarse. Para guardar el grupo, toca «Agregar a mis grupos».')}</p>
+      <button className="button primary full-width" onClick={() => setModal(null)}>{t("Vamos al plan")}<ArrowRight size={17} /></button></Modal>}
   </div>;
 }

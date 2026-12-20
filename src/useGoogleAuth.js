@@ -196,7 +196,11 @@ export default function useGoogleAuth() {
 
   const initialize = useCallback(sdk => {
     if (initialized.current === sdk) return;
-    sdk.initialize({ client_id: GOOGLE_CLIENT_ID, ux_mode: 'popup', auto_select: false, callback: response => { void signIn(response?.credential); } });
+    sdk.initialize({
+      client_id: GOOGLE_CLIENT_ID, ux_mode: 'popup', auto_select: false,
+      use_fedcm_for_button: true, button_auto_select: false,
+      callback: response => { void signIn(response?.credential); },
+    });
     initialized.current = sdk;
   }, [signIn]);
 

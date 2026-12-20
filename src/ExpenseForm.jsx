@@ -35,7 +35,12 @@ export default function ExpenseForm({ group, preference, expense, onSave, onClos
   const [draftId] = useState(() => baseline.expense?.id || globalThis.crypto.randomUUID());
   const [title, setTitle] = useState(baseline.expense?.title || '');
   const [amount, setAmount] = useState(baseline.expense ? moneyInput(baseline.expense.amount) : '');
-  const [paidBy, setPaidBy] = useState(() => baseline.expense?.paidBy || selfMemberId(baseline.group) || members[0].id);
+  const [paidBy, setPaidBy] = useState(() => {
+    if (baseline.expense) return baseline.expense.paidBy;
+    const { _lastPaidBy, expenses, _shared } = baseline.group;
+    const last = members.find(member => member.id === _lastPaidBy);
+    return last?.id ?? expenses?.at(_shared ? -1 : 0)?.paidBy ?? selfMemberId(baseline.group) ?? members[0].id;
+  });
   const [participants, setParticipants] = useState(() => [...(baseline.expense?.participants || members.map(member => member.id))]);
   const [mode, setMode] = useState(baseline.expense?.splitMode || 'equal');
   const [exact, setExact] = useState(() => mode === 'exact' ? exactInputs(members, baseline.expense.shares) : null);

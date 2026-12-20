@@ -12,17 +12,17 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const originalError = console.error;
 console.error = (...args) => { if (!String(args[0]).includes('react-test-renderer is deprecated')) originalError(...args); };
 before(async () => {
-  server = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true } });
+  server = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true } });
   ({ default: ExpenseForm } = await server.ssrLoadModule('/src/ExpenseForm.jsx'));
 });
 afterEach(async () => { await act(async () => { for (const root of roots.splice(0)) root.unmount(); }); });
 after(async () => { await server?.close(); console.error = originalError; });
 
-async function mount(expense) {
+async function mount(expense, source = group) {
   let root;
   const saved = [];
   await act(async () => {
-    root = Renderer.create(React.createElement(ExpenseForm, { group, expense, onSave: expense => saved.push(expense), onClose() {} }), {
+    root = Renderer.create(React.createElement(ExpenseForm, { group: source, expense, onSave: expense => saved.push(expense), onClose() {} }), {
       createNodeMock: () => ({ showModal() {}, close() {}, querySelector() { return null; }, focus() {}, addEventListener() {}, removeEventListener() {}, closest() { return null; } }),
     });
     roots.push(root);
@@ -34,6 +34,22 @@ async function mount(expense) {
     submit: async () => act(async () => root.root.findByType('form').props.onSubmit({ preventDefault() {} })),
   };
 }
+
+test('new expenses prefer the last payer on this device, then the most recent entry in the group', async () => {
+  const expenses = [{ paidBy: 'ana' }, { paidBy: 'beto' }];
+  for (const [fields, expected] of [
+    [{ _shared: {}, expenses }, 'beto'],
+    [{ expenses }, 'ana'],
+    [{ expenses, _selfId: 'ana', _lastPaidBy: 'beto' }, 'beto'],
+    [{ expenses, _lastPaidBy: 'removed' }, 'ana'],
+  ]) {
+    const app = await mount(undefined, { ...group, ...fields });
+    await app.change('expense-title', 'Dinner');
+    await app.change('expense-amount', '10');
+    await app.submit();
+    assert.equal(app.saved[0].paidBy, expected);
+  }
+});
 
 test('blank, invalid and zero expense amounts render finite equal-share previews', async () => {
   const app = await mount();

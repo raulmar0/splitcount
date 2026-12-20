@@ -1,0 +1,67 @@
+import test, { before, after, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import Renderer from 'react-test-renderer';
+import { createServer } from 'vite';
+import { createInitialState } from '../src/seed.js';
+
+const { act } = Renderer;
+const { groups } = createInitialState();
+let server, HomeScreen, ShareDialog, root;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+before(async () => {
+  server = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true } });
+  ({ HomeScreen } = await server.ssrLoadModule('/src/Screens.jsx'));
+  ({ ShareDialog } = await server.ssrLoadModule('/src/Sharing.jsx'));
+});
+afterEach(async () => { await act(async () => root?.unmount()); });
+after(async () => { await server?.close(); });
+
+test('horizontal drags reveal actions only for the target row and never commit an action on release', async () => {
+  const actions = [];
+  await act(async () => {
+    root = Renderer.create(React.createElement(HomeScreen, {
+      groups, archived: [], onArchive: g => actions.push(['archive', g.id]),
+      onDelete: g => actions.push(['delete', g.id]), onOpen: id => actions.push(['open', id]),
+    }));
+  });
+  const row = root.root.findAllByType('div').filter(node => node.props.onPointerDown)[1];
+  const menu = row.findByProps({ className: 'group-actions' });
+  const swipe = (x, y) => act(async () => {
+    const event = { button: 0, buttons: 1, isPrimary: true, pointerId: 1, clientX: 200, clientY: 100,
+      currentTarget: { lastElementChild: { offsetWidth: 160 }, setPointerCapture() {} } };
+    row.props.onPointerDown(event);
+    row.props.onPointerMove({ ...event, clientX: x, clientY: y });
+    row.props.onPointerUp({ ...event, clientX: x, clientY: y, type: 'pointerup' });
+  });
+  await swipe(140, 20);
+  assert.equal(menu.props.inert, true);
+  await swipe(170, 100);
+  assert.equal(menu.props.inert, true);
+  await swipe(40, 99);
+  assert.equal(menu.props.inert, false);
+  assert.deepEqual(actions, []);
+  await act(async () => menu.findAllByType('button')[0].props.onClick());
+  assert.equal(menu.props.inert, true);
+  await act(async () => row.findByProps({ 'aria-expanded': false }).props.onClick());
+  await act(async () => menu.findAllByType('button')[1].props.onClick());
+  assert.deepEqual(actions, [['archive', groups[1].id], ['delete', groups[1].id]]);
+});
+
+test('native share and copy use the same direct link without asking for contact details', async t => {
+  const sent = [];
+  navigator.share = async data => sent.push(data.url);
+  t.after(() => { delete navigator.share; });
+  const group = { ...groups[0], _shared: { id: crypto.randomUUID(), token: 'a'.repeat(43), revision: 1 } };
+  await act(async () => {
+    root = Renderer.create(React.createElement(ShareDialog, { group }), {
+      createNodeMock: () => ({ showModal() {}, close() {}, querySelector() {}, addEventListener() {}, removeEventListener() {} }),
+    });
+  });
+  assert.equal(root.root.findAllByType('input').length, 0);
+  const [share, copy] = root.root.findByProps({ className: 'share-form' }).findAllByType('button');
+  await act(async () => share.props.onClick());
+  await act(async () => copy.props.onClick());
+  assert.deepEqual(sent, [`https://splitcount.raulmar.com/#grupo=${group._shared.id}.${group._shared.token}`]);
+  assert.equal(root.root.findByType('input').props.value, sent[0]);
+});

@@ -93,21 +93,21 @@ test('pending approval blocks shared requests with the approval reason while loc
   const before = local();
   await act(async () => latest.saveGroup({ ...before, name: 'Local edit while pending' }, before));
   assert.equal(latest.state.groups[0].name, 'Local edit while pending');
-  await act(async () => assert.rejects(latest.shareGroup(before, 'Ana', 'ana'), { code: 'account_pending' }));
+  await act(async () => assert.rejects(latest.shareGroup(before), { code: 'account_pending' }));
   await act(async () => assert.rejects(latest.saveGroup({ ...shared(), name: 'Blocked cloud edit' }, shared()), { code: 'account_pending' }));
   assert.match(latest.error, /aprobación/);
   await app.close();
 });
 
-test('a guest cannot share a second group or join another invitation at capacity', async () => {
-  globalThis.fetch = async () => response(envelope(shared()));
+test('a guest at capacity can still open an invitation but cannot save it or publish a second group', async () => {
+  const other = { ...capability, id: '22222222-2222-4222-8222-222222222222' };
+  globalThis.fetch = async () => response(envelope({ ...local(), id: other.id }));
   const app = await mount([local(), shared()]);
-  let requests = 0;
-  globalThis.fetch = async () => { requests++; throw new Error('quota should stop before fetching'); };
-  await act(async () => assert.rejects(latest.shareGroup(local(), 'Ana', 'ana'), { code: 'shared_group_limit' }));
-  await act(async () => latest.joinGroup({ ...capability, id: '22222222-2222-4222-8222-222222222222' }));
-  assert.match(latest.joinState.error, /Google/);
-  assert.equal(requests, 0);
+  await act(async () => assert.rejects(latest.shareGroup(local()), { code: 'shared_group_limit' }));
+  await act(async () => latest.openInvite(other));
+  assert.equal(latest.preview.id, other.id);
+  await act(async () => assert.rejects(latest.joinGroup(), { code: 'shared_group_limit' }));
+  assert.equal(latest.preview.id, other.id);
   assert.equal(latest.state.groups.length, 2);
   await app.close();
 });
@@ -115,7 +115,9 @@ test('a guest cannot share a second group or join another invitation at capacity
 test('reopening the same guest shared group at capacity succeeds', async () => {
   globalThis.fetch = async () => response(envelope(shared()));
   const app = await mount([local(), shared()]);
-  await act(async () => latest.joinGroup(capability));
+  await act(async () => latest.openInvite(capability));
+  assert.equal(latest.preview, null);
+  assert.equal(latest.state.activeGroupId, id);
   assert.equal(latest.joinState, null);
   assert.equal(latest.state.groups.length, 2);
   await app.close();
@@ -132,8 +134,8 @@ test('a pending guest publication reserves the only shared slot', async () => {
   };
   const app = await mount([local(), second]);
   let sharing;
-  await act(async () => { sharing = latest.shareGroup(local(), 'Ana', 'ana'); });
-  await act(async () => assert.rejects(latest.shareGroup(second, 'Ana', 'ana'), { code: 'shared_group_limit' }));
+  await act(async () => { sharing = latest.shareGroup(local()); });
+  await act(async () => assert.rejects(latest.shareGroup(second), { code: 'shared_group_limit' }));
   await act(async () => {
     writing.resolve(response({ ...envelope(shared()), token }));
     await sharing;
@@ -191,11 +193,18 @@ test('conflict refreshes latest cache and rejects the form save', async () => {
   await app.close();
 });
 
-test('StrictMode invitation joins once and preserves unrelated cached groups', async () => {
+test('StrictMode invitation keeps the link live and out of storage until explicitly saved', async () => {
   let requests = 0;
   globalThis.fetch = async () => { requests++; return response(envelope(shared(), 3)); };
   const app = await mount([local()], `#grupo=${id}.${token}`);
-  assert.equal(requests, 2); // Join, then the required immediate poll of the new active group.
+  assert.equal(requests, 2); // Open, then poll the preview.
+  assert.equal(latest.preview.id, id);
+  assert.equal(latest.preview._selfId, undefined);
+  assert.equal(latest.state.groups.length, 1);
+  assert.equal(globalThis.location.hash, `#grupo=${id}.${token}`);
+  assert.equal(app.joined.length, 0);
+  await act(async () => latest.joinGroup());
+  assert.equal(latest.preview, null);
   assert.equal(app.joined.length, 1);
   assert.equal(latest.state.groups.length, 2);
   assert.equal(latest.state.activeGroupId, id);
@@ -214,14 +223,15 @@ test('invalid imported sharing metadata never triggers a request', async () => {
   await app.close();
 });
 
-test('sharing replaces the original group in place and records selected identity', async () => {
-  globalThis.fetch = async (_url, options) => { const { group } = JSON.parse(options.body); return response({ ...envelope({ ...group, id }), token }); };
+test('sharing replaces the original group in place without renaming any participant', async () => {
+  globalThis.fetch = async (_url, options) => options.method === 'POST'
+    ? response({ ...envelope({ ...JSON.parse(options.body).group, id }), token }) : response(envelope(shared()));
   const app = await mount([local(), { ...local(), id: 'other' }]);
-  await act(async () => latest.shareGroup(local(), 'Andrea', 'ana'));
+  await act(async () => latest.shareGroup(local()));
   assert.deepEqual(latest.state.groups.map(g => g.id), [id, 'other']);
   assert.equal(latest.state.activeGroupId, id);
-  assert.equal(latest.state.groups[0]._selfId, 'ana');
-  assert.equal(latest.state.groups[0].members.find(m => m.id === 'ana').name, 'Andrea');
+  assert.equal(latest.state.groups[0]._selfId, 'you');
+  assert.deepEqual(latest.state.groups[0].members, local().members);
   await app.close();
 });
 
@@ -309,6 +319,7 @@ test('retrying an invitation uses the original capability after a network failur
   const app = await mount([local()], `#grupo=${id}.${token}`);
   assert.equal(latest.joinState.loading, false);
   globalThis.fetch = async () => response(envelope(shared(), 2));
+  await act(async () => latest.openInvite());
   await act(async () => latest.joinGroup());
   assert.equal(latest.state.activeGroupId, id);
   assert.equal(latest.joinState, null);
@@ -316,14 +327,18 @@ test('retrying an invitation uses the original capability after a network failur
   await app.close();
 });
 
-test('same-document invite navigation joins and removes its hash listener on cleanup', async () => {
+test('same-document navigation opens and closes links without saving them and cleans up listeners', async () => {
   let requests = 0;
   globalThis.fetch = async () => { requests++; return response(envelope(shared(), 2)); };
   const app = await mount([local()]);
   globalThis.location.hash = `#grupo=${id}.${token}`;
   await act(async () => app.events.dispatchEvent(new Event('hashchange')));
-  assert.equal(latest.state.activeGroupId, id);
-  assert.equal(app.joined.length, 1);
+  assert.equal(latest.preview.id, id);
+  globalThis.location.hash = '';
+  await act(async () => app.events.dispatchEvent(new Event('hashchange')));
+  assert.equal(latest.preview, null);
+  assert.equal(latest.state.activeGroupId, 'oaxaca');
+  assert.equal(app.joined.length, 0);
   await app.close();
   const before = requests;
   app.events.dispatchEvent(new Event('hashchange'));
@@ -337,7 +352,7 @@ test('local edits are rejected while sharing is pending and never disappear on c
   const app = await mount([local()]);
   const before = latest.state.groups[0];
   let sharing;
-  await act(async () => { sharing = latest.shareGroup(before, 'Ana', 'ana'); });
+  await act(async () => { sharing = latest.shareGroup(before); });
   await act(async () => assert.rejects(latest.saveGroup({ ...before, name: 'Retained form draft' }, before), /Espera/));
   assert.equal(latest.state.groups[0].name, before.name);
   await act(async () => { writing.resolve(response({ ...envelope(shared()), token })); await sharing; });
@@ -351,7 +366,7 @@ test('an import made during sharing wins over the delayed share response and sur
   const app = await mount([local()]);
   const before = latest.state.groups[0];
   let sharing;
-  await act(async () => { sharing = latest.shareGroup(before, 'Ana', 'ana'); });
+  await act(async () => { sharing = latest.shareGroup(before); });
   await act(async () => latest.setState(s => ({ ...s, groups: [{ ...before, name: 'Imported newer copy' }] })));
   await act(async () => {
     writing.resolve(response({ ...envelope(shared()), token }));
@@ -374,6 +389,7 @@ test('dismissing an in-flight invitation invalidates its response and retains it
   assert.equal(latest.joinState, null);
   assert.equal(app.joined.length, 0);
   globalThis.fetch = async () => response(envelope(shared(), 2));
+  await act(async () => latest.openInvite());
   await act(async () => latest.joinGroup());
   assert.equal(latest.state.activeGroupId, id);
   assert.equal(app.joined.length, 1);

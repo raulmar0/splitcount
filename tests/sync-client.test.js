@@ -10,6 +10,7 @@ const group = () => ({ ...createInitialState().groups[0], id });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 test('invite keeps the access key in the URL fragment and round trips', () => {
+  assert.equal(buildInviteLink(capability), `https://splitcount.raulmar.com/#grupo=${id}.${token}`);
   const link = buildInviteLink(capability, 'https://raulmar0.github.io/entre-app/?source=old');
   const url = new URL(link);
   assert.equal(url.search, '');
@@ -25,9 +26,14 @@ test('malformed invite keys, IDs and metadata are rejected', () => {
   assert.equal(isSharedMetadata(capability), true);
 });
 
-test('remote updates preserve only a valid local viewer identity', () => {
+test('remote updates preserve the local archive, payer and optional balance preference', () => {
   const g = group();
-  const result = attachRemoteGroup({ ...g, _selfId: 'ana' }, { group: g, revision: 4 }, capability);
+  const result = attachRemoteGroup({ ...g, _selfId: 'ana', _archived: true, _lastPaidBy: 'diego' }, { group: g, revision: 4 }, capability);
+  assert.equal(result._archived, true);
+  assert.equal(result._lastPaidBy, 'diego');
+  const other = attachRemoteGroup(null, { group: result, revision: 4 }, capability);
+  assert.equal(other._archived, undefined);
+  assert.equal(other._lastPaidBy, undefined);
   assert.equal(result._selfId, 'ana');
   assert.equal(result._shared.revision, 4);
   assert.equal(result._shared.token, token);

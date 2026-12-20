@@ -76,7 +76,13 @@ test('verification fails closed when the server omits or malforms account approv
 async function mount() {
   let auth, callback, initialized = 0, disabled = 0;
   const sdk = {
-    initialize(options) { assert.equal(options.client_id, GOOGLE_CLIENT_ID); assert.equal(options.auto_select, false); initialized++; callback = options.callback; },
+    initialize(options) {
+      assert.equal(options.client_id, GOOGLE_CLIENT_ID);
+      assert.equal(options.auto_select, false);
+      assert.equal(options.use_fedcm_for_button, true);
+      assert.equal(options.button_auto_select, false);
+      initialized++; callback = options.callback;
+    },
     disableAutoSelect() { disabled++; },
   };
   globalThis.google = { accounts: { id: sdk } };

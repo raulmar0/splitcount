@@ -45,7 +45,6 @@ test('production build registers a scoped worker and precaches the app without t
     assert.doesNotMatch(worker, /registerRoute\([^;]*CacheFirst/);
     let forcedActivation = false;
     let claimedClients = false;
-    const listeners = [];
     runInNewContext(worker, {
       importScripts(path) { assert.equal(path, 'push-worker.js'); },
       define: (_dependencies, factory) => factory({
@@ -57,16 +56,11 @@ test('production build registers a scoped worker and precaches the app without t
         clientsClaim() { claimedClients = true; },
       }),
       self: {
-        addEventListener(type, listener) { listeners.push([type, listener]); },
         skipWaiting() { forcedActivation = true; },
       },
     });
-    assert.equal(forcedActivation, false, 'updates must wait for existing tabs to close');
+    assert.equal(forcedActivation, true, 'reloading must use the update even with another tab open');
     assert.equal(claimedClients, false, 'updates must not take over an open editor');
-    const onMessage = listeners.find(([type]) => type === 'message')?.[1];
-    assert.equal(typeof onMessage, 'function');
-    onMessage({ data: { type: 'SKIP_WAITING' } });
-    assert.equal(forcedActivation, true, 'the update button must be able to apply a waiting version');
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }

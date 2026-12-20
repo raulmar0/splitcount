@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { GroupStore, handleRequest } from '../sync-server/src/service.js';
 import { diffGroups } from '../src/sync-protocol.js';
-import { parseInvite, publishInvite } from '../src/sync.js';
+import { parseInvite } from '../src/sync.js';
 
 const ORIGIN = 'https://raulmar0.github.io';
 const URL_BASE = 'https://sync.example';
@@ -83,7 +83,7 @@ test('every read and patch requires the correct token, and unknown groups reveal
   assert.equal(missing.data.group, undefined);
 });
 
-test('an invitation unfurls only the escaped names and JPEG, keeping edit access in the fragment', async () => {
+test('legacy invitation cards still unfurl only escaped names and JPEG, keeping edit access in the fragment', async () => {
   const api = service();
   const { data: { group: ledger, token, revision } } = await api.create({
     ...group(), name: 'Viaje "a" <Oaxaca>', description: 'private itinerary', expenses: [expense('reservation')],
@@ -91,7 +91,8 @@ test('an invitation unfurls only the escaped names and JPEG, keeping edit access
   });
   const id = ledger.id;
   const jpeg = await readFile(new URL('../public/brand/invite.jpg', import.meta.url));
-  const link = new URL(await publishInvite({ id, token, revision }, jpeg.toString('base64'), { base: URL_BASE, fetcher: api.fetcher }));
+  const { data } = await api.request(`/groups/${id}/preview`, { method: 'POST', token, body: { revision, image: jpeg.toString('base64') } });
+  const link = new URL(`${URL_BASE}/i/${id}/${data.key}#grupo=${id}.${token}`);
   assert.deepEqual(parseInvite(link.hash), { id, token });
   link.hash = '';
   assert.equal(link.href.includes(token), false);

@@ -40,21 +40,12 @@ export function parseInvite(hash) {
   return match && ID.test(match[1]) ? { id: match[1], token: match[2] } : null;
 }
 
-export function buildInviteLink(capability, base = globalThis.location?.href) {
+export function buildInviteLink(capability, base = 'https://splitcount.raulmar.com/') {
   if (!ID.test(capability?.id) || !TOKEN.test(capability?.token)) throw new SyncError('El enlace del grupo no es válido.');
   const url = new URL(base);
   url.search = '';
   url.hash = `grupo=${capability.id}.${capability.token}`;
   return url.href;
-}
-
-export async function publishInvite(capability, image, { base = SYNC_API, ...options } = {}) {
-  const { id, token, revision } = capability;
-  const { key } = await request(`/groups/${id}/preview`, {
-    ...options, base, method: 'POST', token, body: { revision, image },
-  });
-  if (!ID.test(key)) throw new SyncError('El enlace del grupo no es válido.');
-  return buildInviteLink(capability, `${base.replace(/\/$/, '')}/i/${id}/${key}`);
 }
 
 function validEnvelope(envelope, id) {
@@ -68,6 +59,8 @@ export function attachRemoteGroup(local, envelope, capability) {
   return {
     ...group,
     _shared: { id: group.id, token: capability.token, revision: envelope.revision },
+    ...(local?._archived === true ? { _archived: true } : {}),
+    ...(group.members.some(member => member.id === local?._lastPaidBy) ? { _lastPaidBy: local._lastPaidBy } : {}),
     ...(local?.id === group.id && local._shared?.token === capability.token && local._account ? { _account: { ...local._account } } : {}),
     ...(local?._selfId && group.members.some(m => m.id === local._selfId) ? { _selfId: local._selfId } : {}),
   };

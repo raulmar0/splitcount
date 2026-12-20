@@ -6,6 +6,7 @@ import {
 import { canonicalizeGroup } from './sync-protocol.js';
 import { validateState } from './domain.js';
 import { assertSharedGroupCapacity } from './group-limits.js';
+import { selfMemberId } from './groups.js';
 
 const INVALID_SHARING = 'Este grupo tiene datos de sincronización inválidos. Conservamos tu copia local.';
 const OFFLINE = 'Sin conexión. Conservamos la última copia del grupo.';
@@ -16,15 +17,20 @@ const messageOf = error => error instanceof Error && error.message
   ? error.message : 'No se pudo sincronizar el grupo. Vuelve a intentarlo.';
 const failureStatus = error => isOffline() || error?.code === 'network' ? 'offline' : 'error';
 
-export default function useGroupSync({ state, setState, onJoined, enabled = true, signal, registerShared, disabledReason }) {
+export default function useGroupSync({ state, setState, onJoined, onPreview, enabled = true, signal, registerShared, disabledReason }) {
   const access = useRef({ enabled, signal, registerShared, disabledReason });
   access.current = { enabled, signal, registerShared, disabledReason };
   const sameAccess = scope => access.current.enabled && access.current.signal === scope.signal && !scope.signal?.aborted;
   const requireAccess = (scope = access.current) => { if (!sameAccess(scope)) throw new SyncError(scope.disabledReason?.message || 'Vuelve a iniciar sesión para guardar en tu cuenta. Tu borrador se conserva.', scope.disabledReason?.code || 'auth_required'); };
   const stateRef = useRef(state);
   stateRef.current = state;
-  const onJoinedRef = useRef(onJoined);
-  onJoinedRef.current = onJoined;
+  // An open link is a live ledger, but never part of storage, backups or the account directory.
+  const [preview, setPreview] = useState(null);
+  const active = preview ?? state.groups.find(group => group.id === state.activeGroupId);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const callbacks = useRef(null);
+  callbacks.current = { onJoined, onPreview };
   const pendingSet = useRef(new Set());
   const pendingAdmissions = useRef(new Map());
   const pollingSet = useRef(new Set());
@@ -50,25 +56,26 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
 
   // Validate every response, and preserve the viewer chosen on this device.
   // The checks inside the updater also cover edits queued since the request began.
-  const cacheEnvelope = useCallback((id, envelope, capability, scope = access.current) => {
-    const cached = stateRef.current.groups.find(group => group.id === id);
+  const cacheEnvelope = useCallback((id, envelope, capability, scope = access.current, lastPaidBy) => {
+    const stored = stateRef.current.groups.find(group => group.id === id);
+    const cached = stored ?? (activeRef.current?.id === id ? activeRef.current : null);
     const remote = attachRemoteGroup(cached, envelope, capability);
     if (!mounted.current || !sameAccess(scope)) return remote;
-    setState(previous => ({
-      ...previous,
-      groups: previous.groups.map(current => {
-        if (!sameAccess(scope) || current.id !== id || !validSharing(current)
-          || current._shared.token !== capability.token
-          || current._shared.revision > remote._shared.revision) return current;
-        return attachRemoteGroup(current, envelope, capability);
-      }),
-    }));
+    const update = current => {
+      if (!sameAccess(scope) || current?.id !== id || !validSharing(current)
+        || current._shared.token !== capability.token
+        || current._shared.revision >= remote._shared.revision) return current;
+      return attachRemoteGroup(lastPaidBy ? { ...current, _lastPaidBy: lastPaidBy } : current, envelope, capability);
+    };
+    if (stored) setState(previous => ({ ...previous, groups: previous.groups.map(update) }));
+    else setPreview(update);
     return validSharing(cached) && cached._shared.token === capability.token
       && cached._shared.revision > remote._shared.revision ? cached : remote;
   }, [setState]);
 
-  const poll = useCallback(async (id = stateRef.current.activeGroupId) => {
-    const group = stateRef.current.groups.find(item => item.id === id);
+  const poll = useCallback(async (id = activeRef.current?.id) => {
+    const group = activeRef.current;
+    if (group?.id !== id) return;
     if (!access.current.enabled || !hasSharing(group) || pendingSet.current.has(id) || pollingSet.current.has(id)) return;
     if (!validSharing(group)) { report(id, 'error', INVALID_SHARING); return; }
     if (isOffline()) { report(id, 'offline', OFFLINE); return; }
@@ -78,98 +85,92 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
     try {
       const envelope = await fetchSharedGroup(capability, { signal: scope.signal });
       if (!mounted.current || !sameAccess(scope) || pendingSet.current.has(id)) return;
-      const current = stateRef.current.groups.find(item => item.id === id);
-      if (!validSharing(current) || current._shared.token !== capability.token) return;
+      const current = activeRef.current;
+      if (current?.id !== id || !validSharing(current) || current._shared.token !== capability.token) return;
       // A response that began before a save must never rewind the cache.
-      if (envelope.revision > current._shared.revision) {
-        const remote = attachRemoteGroup(current, envelope, capability);
-        setState(previous => ({
-          ...previous,
-          groups: previous.groups.map(item => {
-            if (!sameAccess(scope) || item.id !== id || pendingSet.current.has(id) || !validSharing(item)
-              || item._shared.token !== capability.token
-              || item._shared.revision >= remote._shared.revision) return item;
-            return attachRemoteGroup(item, envelope, capability);
-          }),
-        }));
-      }
+      if (envelope.revision > current._shared.revision) cacheEnvelope(id, envelope, capability, scope);
       report(id, 'synced');
     } catch (error) {
-      const current = stateRef.current.groups.find(item => item.id === id);
-      if (sameAccess(scope) && !pendingSet.current.has(id) && validSharing(current)
+      const current = activeRef.current;
+      if (sameAccess(scope) && current?.id === id && !pendingSet.current.has(id) && validSharing(current)
         && current._shared.token === capability.token) report(id, failureStatus(error), messageOf(error));
     } finally {
       pollingSet.current.delete(id);
     }
-  }, [report, setState]);
+  }, [cacheEnvelope, report]);
 
-  const joinGroup = useCallback(async (capability) => {
-    const retry = capability === undefined;
-    capability ??= lastInvite.current;
+  const finishInvite = useCallback(remote => {
+    setPreview(null);
+    const invitation = parseInvite(globalThis.location?.hash);
+    if (invitation?.id === remote.id && invitation.token === remote._shared.token) {
+      globalThis.history?.replaceState(globalThis.history.state, '', `${globalThis.location.pathname}${globalThis.location.search}`);
+    }
+    setState(previous => ({ ...previous, activeGroupId: remote.id }));
+    callbacks.current.onJoined?.(remote);
+  }, [setState]);
+
+  const openInvite = useCallback(async (capability = lastInvite.current) => {
     const attempt = ++joinAttempt.current;
     lastInvite.current = capability;
     const scope = access.current;
-    const admission = Symbol('join');
+    setPreview(null);
     setJoinState({ loading: true, error: '' });
     try {
       requireAccess(scope);
-      if (!scope.registerShared) {
-        assertSharedGroupCapacity(stateRef.current.groups, [...pendingAdmissions.current.values(), capability?.id]);
-        pendingAdmissions.current.set(admission, capability?.id);
-      }
       const envelope = await fetchSharedGroup(capability, { signal: scope.signal });
-      if (!mounted.current || !sameAccess(scope) || attempt !== joinAttempt.current) return null;
+      if (!mounted.current || attempt !== joinAttempt.current) return;
+      requireAccess(scope);
       const existing = stateRef.current.groups.find(group => group.id === capability.id);
-      const received = attachRemoteGroup(existing, envelope, capability);
-      let remote = validSharing(existing) && existing._shared.token === capability.token
-        && existing._shared.revision > received._shared.revision ? existing : received;
-      if (scope.registerShared) remote = await scope.registerShared(remote, { retry });
-      if (!mounted.current || attempt !== joinAttempt.current || !sameAccess(scope)) return null;
-      setState(previous => {
-        if (!sameAccess(scope)) return previous;
-        const current = previous.groups.find(group => group.id === remote.id);
-        const joined = current && validSharing(current) && current._shared.token === capability.token
-          && current._shared.revision >= remote._shared.revision
-          ? { ...current } : attachRemoteGroup(current ?? remote, { group: remote, revision: remote._shared.revision }, capability);
-        if (remote._account && (!joined._account || joined._account.version <= remote._account.version)) {
-          joined._account = remote._account;
-          if (remote._selfId) joined._selfId = remote._selfId;
-          else delete joined._selfId;
-        }
-        return {
-          ...previous,
-          activeGroupId: joined.id,
-          groups: current ? previous.groups.map(group => group.id === joined.id ? joined : group)
-            : [...previous.groups, joined],
-        };
-      });
-      report(remote.id, 'synced');
-      const invitation = parseInvite(globalThis.location?.hash);
-      if (invitation?.id === capability.id && invitation.token === capability.token) {
-        globalThis.history?.replaceState(globalThis.history.state, '',
-          `${globalThis.location.pathname}${globalThis.location.search}`);
+      if (existing) {
+        if (existing._shared?.token !== capability.token) throw new SyncError(INVALID_SHARING);
+        finishInvite(cacheEnvelope(capability.id, envelope, capability, scope));
+      } else {
+        setPreview(attachRemoteGroup(null, envelope, capability));
+        callbacks.current.onPreview?.();
       }
+      report(capability.id, 'synced');
       setJoinState(null);
-      onJoinedRef.current?.(remote);
-      return remote;
     } catch (error) {
       if (mounted.current && attempt === joinAttempt.current) {
         setJoinState({ loading: false, error: messageOf(error) });
       }
-      return null;
-    } finally {
-      pendingAdmissions.current.delete(admission);
     }
-  }, [report, setState]);
+  }, [cacheEnvelope, finishInvite, report]);
+
+  // The account directory can finish loading after the invitation itself.
+  useEffect(() => {
+    if (!preview) return;
+    const stored = state.groups.find(group => group.id === preview.id && group._shared?.token === preview._shared.token);
+    if (stored) {
+      if (preview._shared.revision > stored._shared.revision) {
+        cacheEnvelope(preview.id, { group: preview, revision: preview._shared.revision }, preview._shared);
+      }
+      finishInvite(stored);
+    }
+  }, [preview, state.groups, cacheEnvelope, finishInvite]);
+
+  async function joinGroup() {
+    const scope = access.current;
+    requireAccess(scope);
+    if (scope.registerShared) {
+      await scope.registerShared(preview);
+    } else {
+      assertSharedGroupCapacity(stateRef.current.groups, [...pendingAdmissions.current.values(), preview.id]);
+      setState(previous => previous.groups.some(group => group.id === preview.id) ? previous
+        : { ...previous, activeGroupId: preview.id, groups: [...previous.groups, preview] });
+    }
+  }
 
   useEffect(() => {
     const handleInvite = () => {
       const hash = globalThis.location?.hash ?? '';
       const capability = parseInvite(hash);
-      if (capability) void joinGroup(capability);
-      else if (hash.startsWith('#grupo=')) {
+      if (capability) void openInvite(capability);
+      else {
         joinAttempt.current += 1;
-        setJoinState({ loading: false, error: 'El enlace del grupo no es válido. Pide que te lo compartan de nuevo.' });
+        lastInvite.current = null;
+        setPreview(null);
+        setJoinState(hash.startsWith('#grupo=') ? { loading: false, error: 'El enlace del grupo no es válido. Pide que te lo compartan de nuevo.' } : null);
       }
     };
     if (!initialInviteHandled.current) {
@@ -178,9 +179,8 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
     }
     globalThis.addEventListener?.('hashchange', handleInvite);
     return () => globalThis.removeEventListener?.('hashchange', handleInvite);
-  }, [joinGroup]);
+  }, [openInvite]);
 
-  const active = state.groups.find(group => group.id === state.activeGroupId);
   const activeId = active?.id;
   const activeToken = validSharing(active) ? active._shared.token : null;
   useEffect(() => {
@@ -213,7 +213,7 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
     try {
       const saved = await commitSharedGroup(baseline, after, { signal: scope.signal });
       requireAccess(scope);
-      const remote = cacheEnvelope(baseline.id, { group: saved, revision: saved._shared.revision }, baseline._shared, scope);
+      const remote = cacheEnvelope(baseline.id, { group: saved, revision: saved._shared.revision }, baseline._shared, scope, after._lastPaidBy);
       report(baseline.id, 'synced');
       return remote;
     } catch (error) {
@@ -228,12 +228,9 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
     }
   }, [cacheEnvelope, report, setState]);
 
-  const shareGroup = useCallback(async (before, name, selfId) => {
+  const shareGroup = useCallback(async before => {
     const scope = access.current;
     requireAccess(scope);
-    if (!before.members.some(member => member.id === selfId) || typeof name !== 'string' || !name.trim()) {
-      throw new SyncError('Elige quién eres y escribe tu nombre para compartir el grupo.');
-    }
     if (hasSharing(before)) {
       if (!validSharing(before)) throw new SyncError(INVALID_SHARING, 'access');
       return before;
@@ -252,11 +249,7 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
     if (!scope.registerShared) pendingAdmissions.current.set(admission, before.id);
     report(before.id, 'pending');
     try {
-      const remote = await createSharedGroup({
-        ...before,
-        _selfId: selfId,
-        members: before.members.map(member => member.id === selfId ? { ...member, name: name.trim() } : member),
-      }, { signal: scope.signal });
+      const remote = await createSharedGroup({ ...before, _selfId: selfMemberId(before) }, { signal: scope.signal });
       requireAccess(scope);
       if (!unchanged(stateRef.current.groups.find(group => group.id === before.id))) throw changedError();
       if (mounted.current) setState(previous => {
@@ -283,6 +276,7 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
   const retrySync = useCallback(() => poll(), [poll]);
   const dismissJoin = useCallback(() => {
     joinAttempt.current += 1;
+    setPreview(null);
     setJoinState(null);
   }, []);
   const result = groupResults[activeId];
@@ -292,5 +286,5 @@ export default function useGroupSync({ state, setState, onJoined, enabled = true
       : isOffline() ? 'offline' : result?.status ?? 'pending';
   const error = !enabled ? disabledReason?.message || 'Vuelve a iniciar sesión para sincronizar. Tu copia se conserva.' : invalid ? INVALID_SHARING : status === 'offline' ? result?.error || OFFLINE : result?.error || '';
 
-  return { status, error, joinState, joinGroup, retrySync, saveGroup, shareGroup, dismissJoin };
+  return { status, error, joinState, openInvite, preview, joinGroup, retrySync, saveGroup, shareGroup, dismissJoin };
 }

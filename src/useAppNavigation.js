@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nextHistoryState, resolveRoute } from './navigation.js';
 
-export default function useAppNavigation({ state, setState, onPop }) {
+export default function useAppNavigation({ state, setState, onPop, onNavigate }) {
   const current = useRef(state);
   current.current = state;
   const onPopRef = useRef(onPop);
@@ -27,6 +27,7 @@ export default function useAppNavigation({ state, setState, onPop }) {
     return () => globalThis.removeEventListener?.('popstate', pop);
   }, [setState]);
   const change = useCallback((nextScreen, groupId, replace) => {
+    onNavigate?.();
     positions.current[screenRef.current] = globalThis.scrollY || 0;
     const historyState = nextHistoryState(globalThis.history?.state, nextScreen, groupId, replace);
     const path = `${globalThis.location?.pathname || '/'}${globalThis.location?.search || ''}`;
@@ -34,7 +35,7 @@ export default function useAppNavigation({ state, setState, onPop }) {
     if (groupId) setState(previous => ({ ...previous, activeGroupId: groupId }));
     setScreen(nextScreen);
     globalThis.requestAnimationFrame?.(() => globalThis.scrollTo?.(0, nextScreen === 'groups' ? positions.current.groups || 0 : 0));
-  }, [setState]);
+  }, [setState, onNavigate]);
   const navigate = useCallback((nextScreen, options = {}) => change(nextScreen, null, options.replace || false), [change]);
   const openGroup = useCallback((id, options = {}) => change('group', id, options.replace || false), [change]);
   const goBack = useCallback(() => {
