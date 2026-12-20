@@ -9,19 +9,17 @@ import { newInvitees } from './invitations.js';
 import './invitations.css';
 
 const uid = () => globalThis.crypto.randomUUID();
-const currencyLabel = currency => ({ MXN: 'Pesos mexicanos', USD: 'Dólares estadounidenses', EUR: 'Euros' }[currency]);
 
-export default function GroupForm({ group, onSave, onClose, selfName, signedIn = false, sharedCount = 0, accountGroups = [], canShare = true, pendingApproval = false }) {
+export default function GroupForm({ group, defaultCurrency, onSave, onClose, selfName, signedIn = false, sharedCount = 0, accountGroups = [], canShare = true, pendingApproval = false }) {
   const { t } = useI18n();
   const [name, setName] = useState(group?.name || '');
-  const [currency, setCurrency] = useState(group?.currency || 'MXN');
+  const currency = group?.currency || defaultCurrency;
   const [description, setDescription] = useState(group?.description || '');
   const [members, setMembers] = useState(group?.members || [{ id: 'you', name: selfName?.trim().slice(0, 40) || 'Tú' }, { id: uid(), name: '' }]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [draftId] = useState(uid);
   const [storage, setStorage] = useState(signedIn && canShare ? 'shared' : 'local');
-  const hasHistory = group && (group.expenses.length > 0 || group.settlements.length > 0);
   const inviteMemberIds = newInvitees(members, group?.members, group?._selfId || 'you');
   const atLimit = sharedCount >= sharedGroupLimit(true) && sharedCreationId(accountGroups, draftId) === draftId;
   const storageBlocked = !group && storage === 'shared' && (!canShare || atLimit);
@@ -52,8 +50,7 @@ export default function GroupForm({ group, onSave, onClose, selfName, signedIn =
       </>}
       <label>{t("Nombre del grupo")}<input autoFocus required maxLength={60} placeholder={t("¿Cuál es el próximo plan?")} value={name} onChange={event => setName(event.target.value)} /></label>
       <label>{t("Descripción")} <span className="optional">{t("opcional")}</span><input maxLength={200} placeholder={t("Unas palabras sobre este grupo")} value={description} onChange={event => setDescription(event.target.value)} /></label>
-      <label>{t("Moneda")}<CustomSelect value={currency} disabled={hasHistory} onChange={setCurrency} aria-label={t("Moneda")} options={['MXN', 'USD', 'EUR'].map(value => ({ value, label: `${value} · ${t(currencyLabel(value))}` }))} /></label>
-      {hasHistory && <p className="field-hint">{t("La moneda se conserva cuando ya hay movimientos.")}</p>}
+      <p className="field-hint">{t('Moneda')}: {currency}</p>
       <div className="label-row"><span>{t("¿Quiénes se apuntan?")}</span><span className="muted">{t('{count} personas', { count: members.length })}</span></div>
       <div className="member-inputs">{members.map((member, index) => <div className="member-input" key={member.id}>
         <span className={`avatar avatar-${index % 5} small`} aria-hidden="true">{(member.name || '?').slice(0, 1).toUpperCase()}</span>

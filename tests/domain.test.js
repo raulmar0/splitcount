@@ -68,6 +68,39 @@ test('empty groups give every member a zero balance', () => {
   assert.deepEqual(domain.calculateBalances(group), { ana: 0, bea: 0, car: 0 });
 });
 
+test('member movements combine only their own expenses and payments in descending date order', () => {
+  const group = fixture().groups[0];
+  group.settlements.push({ id: 'partial', from: 'bea', to: 'ana', amount: 1251, date: '2026-10-28' });
+  const changes = id => domain.memberMovements(group, id).map(({ expense, payment, net }) => [(expense || payment).id, net]);
+  assert.deepEqual(changes('bea'), [['partial', 1251], ['hotel', -4000], ['food', 1500]]);
+  assert.deepEqual(changes('ana'), [['partial', -1251], ['hotel', 8000]]);
+  assert.deepEqual(changes('car'), [['hotel', -4000], ['food', -1500]]);
+  assert.deepEqual(domain.calculateBalances(group), { ana: 6749, bea: -1249, car: -5500 });
+});
+
+test('a payer outside the split gets the whole expense as a positive movement', () => {
+  const group = fixture().groups[0];
+  group.expenses[1].paidBy = 'ana';
+  assert.deepEqual(domain.memberMovements(group, 'ana').map(item => item.net), [8000, 3000]);
+});
+
+test('minimizing payments can require skipping the largest creditor', () => {
+  const group = {
+    members: ['you', 'ana', 'diego', 'sofia', 'luis'].map(id => ({ id })), settlements: [],
+    expenses: [
+      { paidBy: 'you', amount: 90000, shares: { diego: 63000, sofia: 27000 } },
+      { paidBy: 'ana', amount: 63000, shares: { sofia: 27000, luis: 36000 } },
+    ],
+  };
+  const plan = domain.suggestSettlements(group);
+  assert.deepEqual(plan, [
+    { from: 'diego', to: 'ana', amount: 63000 },
+    { from: 'sofia', to: 'you', amount: 54000 },
+    { from: 'luis', to: 'you', amount: 36000 },
+  ]);
+  assert.deepEqual(domain.calculateBalances({ ...group, settlements: plan }), { you: 0, ana: 0, diego: 0, sofia: 0, luis: 0 });
+});
+
 test('settlement suggestions prioritize largest debts and account for repayments', () => {
   const group = fixture().groups[0];
   group.settlements.push({ id: 'repay', from: 'car', to: 'ana', amount: 2000, date: '2026-10-27' });

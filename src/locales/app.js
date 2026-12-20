@@ -1,5 +1,45 @@
 // Spanish source → English, French, Portuguese, Italian.
 export default {
+  'a': ['to', 'à', 'para', 'a'],
+  '{count} resultado': ['{count} result', '{count} résultat', '{count} resultado', '{count} risultato'],
+  'Importes redondeados': ['Rounded amounts', 'Montants arrondis', 'Valores arredondados', 'Importi arrotondati'],
+  'Pago registrado': ['Payment recorded', 'Paiement enregistré', 'Pagamento registrado', 'Pagamento registrato'],
+  'Saldo por persona': ['Balance per person', 'Solde par personne', 'Saldo por pessoa', 'Saldo per persona'],
+  'Recibe': ['Gets back', 'Reçoit', 'Recebe', 'Riceve'],
+  'Debe': ['Owes', 'Doit', 'Deve', 'Deve'],
+  '{name} recibe': ['{name} gets back', '{name} reçoit', '{name} recebe', '{name} riceve'],
+  '{name} debe': ['{name} owes', '{name} doit', '{name} deve', '{name} deve'],
+  '{name} está al día': ['{name} is settled up', '{name} est à jour', '{name} está em dia', '{name} è in pari'],
+  'Filtrar por persona': ['Filter by person', 'Filtrer par personne', 'Filtrar por pessoa', 'Filtra per persona'],
+  'Tus movimientos': ['Your transactions', 'Vos opérations', 'Suas transações', 'I tuoi movimenti'],
+  'Movimientos de {name}': ['Transactions for {name}', 'Opérations de {name}', 'Transações de {name}', 'Movimenti di {name}'],
+  'Quitar filtro': ['Clear filter', 'Effacer le filtre', 'Limpar filtro', 'Rimuovi filtro'],
+  'Aún no hay movimientos.': ['No transactions yet.', 'Aucune opération pour le moment.', 'Ainda não há transações.', 'Ancora nessun movimento.'],
+  'Sin pendientes': ['All settled', 'Tout est réglé', 'Tudo em dia', 'Tutto saldato'],
+  '{count} pago pendiente': ['{count} pending payment', '{count} paiement en attente', '{count} pagamento pendente', '{count} pagamento in sospeso'],
+  '{count} pagos pendientes': ['{count} pending payments', '{count} paiements en attente', '{count} pagamentos pendentes', '{count} pagamenti in sospeso'],
+  '{count} registrado': ['{count} recorded', '{count} enregistré', '{count} registrado', '{count} registrato'],
+  '{count} registrados': ['{count} recorded', '{count} enregistrés', '{count} registrados', '{count} registrati'],
+  'Volver a pendientes': ['Back to pending payments', 'Retour aux paiements en attente', 'Voltar aos pagamentos pendentes', 'Torna ai pagamenti in sospeso'],
+  'Ver todos los saldos': ['See all balances', 'Voir tous les soldes', 'Ver todos os saldos', 'Vedi tutti i saldi'],
+  'Ver movimientos de': ['Show transactions for', 'Voir les opérations de', 'Ver transações de', 'Vedi i movimenti di'],
+  'Elige el pago que ya se hizo.': ['Choose the payment already made.', 'Choisissez le paiement déjà effectué.', 'Escolha o pagamento já feito.', 'Scegli il pagamento già effettuato.'],
+  'Otro pago': ['Other payment', 'Autre paiement', 'Outro pagamento', 'Altro pagamento'],
+  'Local': ['Local', 'Local', 'Local', 'Locale'],
+  'Pesos por dólar': ['Pesos per dollar', 'Pesos par dollar', 'Pesos por dólar', 'Pesos per dollaro'],
+  'Aplicar': ['Apply', 'Appliquer', 'Aplicar', 'Applica'],
+  'Indica el tipo de cambio para ver gastos, pagos y saldos sin modificar los originales.': ['Enter the exchange rate to view expenses, payments and balances without changing the originals.', 'Indiquez le taux pour voir les dépenses, paiements et soldes sans modifier les originaux.', 'Informe a taxa de câmbio para ver despesas, pagamentos e saldos sem alterar os originais.', 'Indica il tasso di cambio per vedere spese, pagamenti e saldi senza modificare gli originali.'],
+  'Los grupos nuevos usan esta moneda. Los importes originales se conservan.': ['New groups use this currency. Original amounts stay unchanged.', 'Les nouveaux groupes utilisent cette devise. Les montants d’origine sont conservés.', 'Novos grupos usam esta moeda. Os valores originais são mantidos.', 'I nuovi gruppi usano questa valuta. Gli importi originali restano invariati.'],
+  'Editar': ['Edit', 'Modifier', 'Editar', 'Modifica'],
+  'Se guardará como {amount}.': ['Will be saved as {amount}.', 'Montant enregistré : {amount}.', 'Será salvo como {amount}.', 'Verrà salvato come {amount}.'],
+  'El importe convertido debe ser mayor a cero y de hasta 100 millones.': ['The converted amount must be above zero and at most 100 million.', 'Le montant converti doit être positif et ne pas dépasser 100 millions.', 'O valor convertido deve ser maior que zero e de até 100 milhões.', 'L’importo convertito deve superare lo zero e non eccedere 100 milioni.'],
+  'No se pudo guardar la preferencia en este dispositivo.': ['Could not save this preference on this device.', 'Impossible de sauvegarder ce choix sur cet appareil.', 'Não foi possível salvar a preferência neste dispositivo.', 'Impossibile salvare la preferenza su questo dispositivo.'],
+  'Importar grupos': ['Import groups', 'Importer des groupes', 'Importar grupos', 'Importa gruppi'],
+  'Tus grupos sin cuenta': ['Your guest groups', 'Vos groupes en mode invité', 'Seus grupos sem conta', 'I tuoi gruppi senza account'],
+  'Incluyen integrantes, gastos y pagos.': ['Includes members, expenses and payments.', 'Membres, dépenses et paiements inclus.', 'Incluem participantes, despesas e pagamentos.', 'Includono persone, spese e pagamenti.'],
+  'Conservas los originales en modo invitado.': ['The originals stay in guest mode.', 'Les originaux restent en mode invité.', 'Os originais ficam no modo convidado.', 'Gli originali restano in modalità ospite.'],
+  'Concepto': ['Description', 'Libellé', 'Descrição', 'Causale'],
+  'Ej. Cena': ['E.g. Dinner', 'Ex. Dîner', 'Ex. Jantar', 'Es. Cena'],
   "Comida y bebida": [
     "Food and drinks",
     "Repas et boissons",
@@ -372,18 +412,6 @@ export default {
     "Voltar",
     "Indietro"
   ],
-  "Splitcount, ir a grupos": [
-    "Splitcount, go to groups",
-    "Splitcount, aller aux groupes",
-    "Splitcount, ir para grupos",
-    "Splitcount, vai ai gruppi"
-  ],
-  "Respaldos y ajustes": [
-    "Backups and settings",
-    "Sauvegardes et paramètres",
-    "Backups e ajustes",
-    "Backup e impostazioni"
-  ],
   "Ver mi cuenta": [
     "View my account",
     "Voir mon compte",
@@ -504,77 +532,11 @@ export default {
     "Excluir grupo",
     "Elimina gruppo"
   ],
-  "Tu balance": [
-    "Your balance",
-    "Votre solde",
-    "Seu saldo",
-    "Il tuo saldo"
-  ],
-  "Selecciona tu nombre para ver tu saldo.": [
-    "Select your name to see your balance.",
-    "Sélectionnez votre nom pour voir votre solde.",
-    "Selecione seu nome para ver seu saldo.",
-    "Seleziona il tuo nome per vedere il saldo."
-  ],
-  "Te deben en este grupo.": [
-    "You are owed money in this group.",
-    "On vous doit de l’argent dans ce groupe.",
-    "Você tem a receber neste grupo.",
-    "Devi ricevere denaro in questo gruppo."
-  ],
-  "Tienes una cuenta por saldar.": [
-    "You have a balance to settle.",
-    "Vous avez un solde à régler.",
-    "Você tem uma conta a acertar.",
-    "Hai un saldo da regolare."
-  ],
-  "Estás al día.": [
-    "You’re settled up.",
-    "Vous êtes à jour.",
-    "Está tudo em dia.",
-    "Sei in pari."
-  ],
   "Total del grupo": [
     "Group total",
     "Total du groupe",
     "Total do grupo",
     "Totale del gruppo"
-  ],
-  "gasto compartido": [
-    "shared expense",
-    "dépense partagée",
-    "despesa compartilhada",
-    "spesa condivisa"
-  ],
-  "gastos compartidos": [
-    "shared expenses",
-    "dépenses partagées",
-    "despesas compartilhadas",
-    "spese condivise"
-  ],
-  "entre {count} personas": [
-    "among {count} people",
-    "entre {count} personnes",
-    "entre {count} pessoas",
-    "tra {count} persone"
-  ],
-  "Gasto promedio": [
-    "Average expense",
-    "Dépense moyenne",
-    "Gasto médio",
-    "Spesa media"
-  ],
-  "Por persona": [
-    "Per person",
-    "Par personne",
-    "Por pessoa",
-    "A persona"
-  ],
-  "· en este grupo": [
-    "· in this group",
-    "· dans ce groupe",
-    "· neste grupo",
-    "· in questo gruppo"
   ],
   "Vista del grupo": [
     "Group view",
@@ -594,12 +556,6 @@ export default {
     "Saldos",
     "Saldi"
   ],
-  "Exportar gastos a CSV": [
-    "Export expenses to CSV",
-    "Exporter les dépenses en CSV",
-    "Exportar despesas para CSV",
-    "Esporta spese in CSV"
-  ],
   "Buscar gastos": [
     "Search expenses",
     "Rechercher des dépenses",
@@ -618,12 +574,6 @@ export default {
     "Limpar busca",
     "Cancella ricerca"
   ],
-  "Filtrar por categoría": [
-    "Filter by category",
-    "Filtrer par catégorie",
-    "Filtrar por categoria",
-    "Filtra per categoria"
-  ],
   "Todas las categorías": [
     "All categories",
     "Toutes les catégories",
@@ -635,18 +585,6 @@ export default {
     "Filtrer et trier les dépenses",
     "Filtrar e ordenar despesas",
     "Filtra e ordina le spese"
-  ],
-  "Todos los gastos": [
-    "All expenses",
-    "Toutes les dépenses",
-    "Todas as despesas",
-    "Tutte le spese"
-  ],
-  "Ordenar gastos": [
-    "Sort expenses",
-    "Trier les dépenses",
-    "Ordenar despesas",
-    "Ordina spese"
   ],
   "Más recientes": [
     "Most recent",
@@ -672,30 +610,6 @@ export default {
     "{name} pagou",
     "{name} ha pagato"
   ],
-  "te deben {amount}": [
-    "you are owed {amount}",
-    "on vous doit {amount}",
-    "você recebe {amount}",
-    "devi ricevere {amount}"
-  ],
-  "debes {amount}": [
-    "you owe {amount}",
-    "vous devez {amount}",
-    "você deve {amount}",
-    "devi {amount}"
-  ],
-  "sin saldo para ti": [
-    "no balance for you",
-    "aucun solde pour vous",
-    "sem saldo para você",
-    "nessun saldo per te"
-  ],
-  "{count} participantes": [
-    "{count} participants",
-    "{count} participants",
-    "{count} participantes",
-    "{count} partecipanti"
-  ],
   "{count} resultados": [
     "{count} results",
     "{count} résultats",
@@ -707,12 +621,6 @@ export default {
     "Total filtré",
     "Total filtrado",
     "Totale filtrato"
-  ],
-  "Todos los gastos registrados.": [
-    "All recorded expenses.",
-    "Toutes les dépenses enregistrées.",
-    "Todas as despesas registradas.",
-    "Tutte le spese registrate."
   ],
   "gasto": [
     "expense",
@@ -726,41 +634,11 @@ export default {
     "despesas",
     "spese"
   ],
-  "Así van las cuentas": [
-    "Group balances",
-    "Soldes du groupe",
-    "Como estão as contas",
-    "Situazione dei conti"
-  ],
-  "Lo que cada persona recibe o debe al grupo.": [
-    "What each person receives or owes the group.",
-    "Ce que chaque personne reçoit ou doit au groupe.",
-    "O que cada pessoa recebe ou deve ao grupo.",
-    "Quanto ogni persona riceve o deve al gruppo."
-  ],
   "Pago": [
     "Payment",
     "Paiement",
     "Pagamento",
     "Pagamento"
-  ],
-  "Recibe del grupo": [
-    "Receives from the group",
-    "Reçoit du groupe",
-    "Recebe do grupo",
-    "Riceve dal gruppo"
-  ],
-  "Debe al grupo": [
-    "Owes the group",
-    "Doit au groupe",
-    "Deve ao grupo",
-    "Deve al gruppo"
-  ],
-  "Está al día": [
-    "Settled up",
-    "À jour",
-    "Em dia",
-    "In pari"
   ],
   "Pagos registrados": [
     "Recorded payments",
@@ -774,53 +652,11 @@ export default {
     "Excluir pagamento de {name}",
     "Elimina pagamento di {name}"
   ],
-  "Para quedar a mano": [
-    "Settle up",
-    "Régler les comptes",
-    "Acertar as contas",
-    "Regola i conti"
-  ],
-  "Menos transferencias, mismas cuentas.": [
-    "Fewer transfers, same balances.",
-    "Moins de virements, mêmes soldes.",
-    "Menos transferências, mesmos saldos.",
-    "Meno trasferimenti, stessi saldi."
-  ],
-  "¡Están a mano!": [
-    "All settled up!",
-    "Tout est réglé !",
-    "Contas acertadas!",
-    "Siete in pari!"
-  ],
-  "Las cuentas claras se sienten bien.": [
-    "It feels good to settle up.",
-    "Des comptes à jour, l’esprit tranquille.",
-    "É bom ter as contas em dia.",
-    "I conti in ordine fanno stare bene."
-  ],
-  "Sin vueltas. Sin cuentas pendientes.": [
-    "No hassle. No outstanding balances.",
-    "Sans complications. Sans dettes en suspens.",
-    "Sem complicações. Sem contas pendentes.",
-    "Senza complicazioni. Senza conti in sospeso."
-  ],
   "Integrantes": [
     "Members",
     "Membres",
     "Integrantes",
     "Membri"
-  ],
-  "Editar integrantes": [
-    "Edit members",
-    "Modifier les membres",
-    "Editar integrantes",
-    "Modifica membri"
-  ],
-  "Y {count} personas más": [
-    "And {count} more people",
-    "Et {count} autres personnes",
-    "E mais {count} pessoas",
-    "E altre {count} persone"
   ],
   "Crea tu primer grupo": [
     "Create your first group",
@@ -1385,24 +1221,6 @@ export default {
     "Splitcount enregistre les dépenses et paiements du groupe. Les transferts d’argent se font par le moyen de votre choix.",
     "O Splitcount registra despesas e pagamentos do grupo. As transferências são feitas pelo meio que preferirem.",
     "Splitcount registra le spese e i pagamenti del gruppo. I trasferimenti di denaro avvengono con il metodo che preferite."
-  ],
-  "Las transferencias necesarias para saldar el grupo.": [
-    "The transfers needed to settle the group.",
-    "Les virements nécessaires pour régler les comptes du groupe.",
-    "As transferências necessárias para acertar as contas do grupo.",
-    "I trasferimenti necessari per regolare i conti del gruppo."
-  ],
-  "Están a mano": [
-    "All settled up",
-    "Tout est réglé",
-    "Contas acertadas",
-    "Siete in pari"
-  ],
-  "No hay cuentas pendientes.": [
-    "No outstanding balances.",
-    "Aucun solde en suspens.",
-    "Não há contas pendentes.",
-    "Nessun conto in sospeso."
   ],
   "{count} personas": [
     "{count} people",

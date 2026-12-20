@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeMembers } from '../src/groups.js';
+import { normalizeMembers, selfMemberId } from '../src/groups.js';
+
+test('local defaults never assign another person’s balance on shared groups', () => {
+  const members = [{ id: 'ana' }, { id: 'you' }];
+  assert.equal(selfMemberId({ members }), 'you');
+  assert.equal(selfMemberId({ members, _shared: {} }), null);
+  assert.equal(selfMemberId({ members, _shared: {}, _selfId: 'ana' }), 'ana');
+});
 
 test('editing a member to whitespace rejects the draft instead of dropping referenced IDs', () => {
   const members = [{ id: 'you', name: 'Tú' }, { id: 'ana', name: '   ' }, { id: 'diego', name: 'Diego' }];

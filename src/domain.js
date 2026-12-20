@@ -1,6 +1,6 @@
 import { getLocale } from './i18n.js';
 
-const MAX_AMOUNT = 10_000_000_000;
+export const MAX_AMOUNT = 10_000_000_000;
 
 const isId = (value) => typeof value === 'string' && value.trim().length > 0;
 const isCents = (value) => Number.isSafeInteger(value) && value >= 0 && value <= MAX_AMOUNT;
@@ -31,26 +31,79 @@ export function calculateBalances(group) {
   return balances;
 }
 
-/** Reduce net balances to deterministic debtor-to-creditor transfers. */
-export function suggestSettlements(group) {
-  const balances = Object.entries(calculateBalances(group));
+export function memberMovements(group, id) {
+  const payments = group.settlements
+    .filter(payment => payment.from === id || payment.to === id)
+    .map(payment => ({ payment, date: payment.date, net: payment.from === id ? payment.amount : -payment.amount }));
+  const expenses = group.expenses
+    .filter(expense => expense.paidBy === id || Object.hasOwn(expense.shares, id))
+    .map(expense => {
+      const share = Object.hasOwn(expense.shares, id) ? expense.shares[id] : 0;
+      return { expense, date: expense.date, net: (expense.paidBy === id ? expense.amount : 0) - share };
+    });
+  return [...payments, ...expenses].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** A largest-first plan gives an upper bound, and often already reaches the minimum. */
+export function suggestSettlements(group, net = calculateBalances(group)) {
+  const balances = Object.entries(net);
   const compare = (a, b) => b.amount - a.amount || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const debtors = balances.filter(([, amount]) => amount < 0).map(([id, amount]) => ({ id, amount: -amount })).sort(compare);
   const creditors = balances.filter(([, amount]) => amount > 0).map(([id, amount]) => ({ id, amount })).sort(compare);
-  const payments = [];
+  const minimum = people => people.reduce((sum, person) => sum + Math.ceil(person.amount / MAX_AMOUNT), 0);
+  const bound = Math.max(minimum(debtors), minimum(creditors));
+  let best = [];
   let debtorIndex = 0;
   let creditorIndex = 0;
   while (debtorIndex < debtors.length && creditorIndex < creditors.length) {
     const debtor = debtors[debtorIndex];
     const creditor = creditors[creditorIndex];
     const amount = Math.min(debtor.amount, creditor.amount, MAX_AMOUNT);
-    payments.push({ from: debtor.id, to: creditor.id, amount });
+    best.push({ from: debtor.id, to: creditor.id, amount });
     debtor.amount -= amount;
     creditor.amount -= amount;
     if (debtor.amount === 0) debtorIndex += 1;
     if (creditor.amount === 0) creditorIndex += 1;
   }
-  return payments;
+  if (best.length === bound) return best;
+
+  for (const debtor of debtors) debtor.amount = -net[debtor.id];
+  for (const creditor of creditors) creditor.amount = net[creditor.id];
+  const plan = [];
+  const visited = new Map();
+  // The search is exponential. Bound work on large imported ledgers so a phone
+  // can still show a complete, cent-exact plan even if the bound isn't reached.
+  let budget = 30_000;
+  const cost = Math.ceil((debtors.length + creditors.length) / 30);
+  function search(index) {
+    if (index === debtors.length) {
+      if (plan.length < best.length) best = [...plan];
+      return;
+    }
+    budget -= cost;
+    if (budget < 0 || plan.length + Math.max(minimum(debtors), minimum(creditors)) >= best.length) return;
+    const debtor = debtors[index];
+    const key = `${index}:${debtor.amount}:${creditors.map(c => c.amount).sort().join(',')}`;
+    if (visited.get(key) <= plan.length) return;
+    visited.set(key, plan.length);
+    const match = creditors.find(c => c.amount === debtor.amount);
+    const seen = new Set();
+    for (const creditor of match ? [match] : creditors) {
+      if (!creditor.amount || seen.has(creditor.amount)) continue;
+      seen.add(creditor.amount);
+      const amount = Math.min(debtor.amount, creditor.amount, MAX_AMOUNT);
+      plan.push({ from: debtor.id, to: creditor.id, amount });
+      debtor.amount -= amount;
+      creditor.amount -= amount;
+      search(debtor.amount ? index : index + 1);
+      debtor.amount += amount;
+      creditor.amount += amount;
+      plan.pop();
+      if (best.length === bound || budget <= 0) break;
+    }
+  }
+  if (best.length < 1000) search(0);
+  return best;
 }
 
 const isRecord = (value) => value !== null && typeof value === 'object'

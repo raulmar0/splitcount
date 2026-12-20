@@ -1,5 +1,6 @@
 import { SYNC_API, attachRemoteGroup, isSharedMetadata, SyncError } from './sync.js';
 import { canonicalizeGroup } from './sync-protocol.js';
+import { selfMemberId } from './groups.js';
 
 export const isAccountMetadata = value => !!value && Number.isSafeInteger(value.version) && value.version > 0
   && typeof value.sourceId === 'string' && value.sourceId.length > 0 && value.sourceId.length <= 160;
@@ -27,7 +28,7 @@ export function attachAccountGroup(local, envelope, entry) {
 }
 
 export function registrationBody(group, sourceId) {
-  const selfId = group._selfId ?? (group._shared ? null : group.members.find(member => member.id === 'you')?.id ?? group.members[0]?.id ?? null);
+  const selfId = selfMemberId(group);
   return group._shared
     ? { sourceId, id: group._shared.id, token: group._shared.token, selfId }
     : { sourceId, group: canonicalizeGroup(group), selfId };

@@ -12,8 +12,8 @@ The source of truth is `src/styles.css`. Interface colours use semantic custom p
 
 | Role | Dark default | Light option |
 | --- | --- | --- |
-| Ground | `#10100f` | `#f5f5f1` |
-| Surface | `#191918` | `#ffffff` |
+| Ground | `#10100f` | `#ffffff` |
+| Surface | `#191918` | `#f5f5f1` |
 | Raised surface | `#252523` | `#edede7` |
 | Text | `#f1f0eb` | `#252521` |
 | Secondary text | `#b5b5ac` | `#57574f` |
@@ -23,29 +23,29 @@ The source of truth is `src/styles.css`. Interface colours use semantic custom p
 | Positive status | `#9db991` | `#4e7044` |
 | Destructive/error text | `#e6a29d` | `#a4433c` |
 
-The chart's leading segment uses the accent; remaining segments use neutral values. Category icons are plain outlines. Debt amounts retain a visible sign and use normal text rather than repeated warning colour. Error messages use an explicit semantic pair.
+Signed balances pair a plus sign with the mint accent for money to receive and a minus sign with red for debts. Zero balances and transfer amounts stay neutral. Personal summaries use a text label in place of the sign.
 
 ## Phone layout and navigation
 
-The base stylesheet targets 320–430px phones with 16px page gutters. A compact sticky header holds Splitcount, Back within a group, and contextual group status. Persistent bottom navigation offers **Grupos, Gasto and Ajustes**, with a prominent Gasto action. Content and navigation account for the bottom safe area.
+The base stylesheet targets 320–430px phones with 16px page gutters. The sticky home header holds Splitcount and **Ajustes**. Inside a group the header holds Back, a tappable group title and Share. A fixed bottom bar keeps the primary action above the safe area.
 
-Grupos uses a single column of plan cards with members, currency, local/shared status and personal balance. It does not aggregate balances across currencies. Group detail shows the title and sharing action, a compact member strip, then personal balance and group total. Below 360px those figures stack to keep whole amounts readable; from 360px they share a divided two-column band. The per-person average is reserved for desktop.
+**Tus grupos** uses a single list with a member count, currency and local/shared status below the group name. Each personal balance aligns to the right. **Ajustes → Moneda** is the only currency switch. It changes how the device displays MXN and USD amounts while preserving each group's original currency.
 
-The main panel has **Gastos and Saldos** tabs. Gastos keeps search visible and opens filtering and ordering in a separate full-screen dialog. Saldos contains suggested transfers, member balances and payment history. Expenses and payment history stay inside their group. Ajustes contains appearance, backup, import and help.
+**Gastos** places the personal balance above the tabs and the group total beside the bottom action. The search button reveals search, filters and ordering. **Saldos** lists the entire group's pending transfers above net balances. A payment or person opens a read-only list of that person's movements. The × clears this filter. Payment history stays accessible beside the pending count.
 
-Expense entry uses one continuous form: amount, description and payer, optional details, then **¿Para quién?** for participants and equal or exact amounts. There are no step headers. The amount uses an open field with a focused baseline instead of a rectangular outline. Date, category and note are progressively revealed under Más detalles. Validation identifies and focuses the relevant field. Exact splits display the remaining amount and allow zero shares when the total still matches.
+Expense entry uses outlined amount, description and payer fields, then the split selector and participants. Date, category and note sit under **Más detalles**. Validation focuses the relevant field. Exact splits display the remaining amount and allow zero shares when the total matches. Segmented controls have a 34px track and 44px touch targets.
 
 ## Progressive enhancements
 
-At **720px**, page gutters become 24px, Grupos gains two columns, more metadata and expense icons appear, and dialogs become bounded with a maximum width of 560px. Phone-style bottom navigation remains.
+At **720px**, page gutters become 24px, the group header shows sync status and dialogs have a maximum width of 560px.
 
-At **1100px**, a labeled 232px sidebar and a 300px transfer column appear. The bottom navigation gives way to the sidebar; the title row adds the expense action. Desktop uses 32px gutters, visible category and ordering controls, three summary figures and the full expense list. At **1440px**, Grupos expands to three card columns.
+At **1100px**, a 232px sidebar adds group and settings shortcuts. The main list and bottom action stay aligned in a column up to 800px wide.
 
 Forms use native modal dialogs. On phones they occupy the viewport; the dialog itself scrolls, its header remains sticky, and the expense flow has a sticky action footer with safe-area spacing. Controls use at least 44px touch targets, and text fields use 16px input text. These patterns require real-device keyboard and viewport checks as part of visual verification.
 
 ## Type and shape
 
-Manrope carries the interface. The base scale is 12px metadata, 14px body and labels, 16px section titles and form inputs, 24px page titles and secondary money, and 28px personal balance on phones. Personal balance grows to 32px from tablet width; the expense amount input uses 40px. Money and changing counts use tabular figures. Text uses sentence case with slight negative tracking on titles and money.
+Manrope carries the interface. The base scale is 12px metadata, 14px body and labels, 16px section titles and form inputs, 17px group titles, 20px personal balance and 26px home title. Money and changing counts use tabular figures. Text uses sentence case with slight negative tracking on titles and money.
 
 Panels use 10px corners and controls use 6px corners. Circles identify people. Resting panels have no shadows; dropdowns, dialogs and notices use one soft floating-shadow token.
 

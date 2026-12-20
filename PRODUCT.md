@@ -4,13 +4,15 @@ Splitcount is an app available in Spanish, English, French, Portuguese and Itali
 
 ## Phone-first tasks
 
-The app starts at **Grupos**, a list of plans with members, currency and the current person's balance in each group. Balances stay in their own currencies. A shared group without a chosen local identity asks the person to select their name before showing a personal balance.
+The app starts at **Tus grupos**, a list of plans with member counts, currency and the current person's balance in each group. A shared group without a chosen local identity asks the person to select their name before showing a personal balance.
 
-The phone and tablet navigation keeps **Grupos, Gasto and Ajustes** within reach. Gasto uses the open group or asks which group to use from another screen. Expense and payment history stays inside each group. Ajustes holds theme selection, JSON backup and restore, and help.
+The home header opens **Ajustes**. The bottom action adds an expense to the open group or asks which group to use from home. Desktop adds a sidebar. Tapping the group title opens group actions, including member editing and CSV export.
 
-Within a group, the group name is the page title. Personal balance and group total lead into **Gastos and Saldos**. Suggested transfers and recorded payments belong in Saldos on phones. Search, category filtering, ordering, expense editing and deletion, and CSV export remain available. Wider desktop layouts add named groups in a sidebar, a transfer column and the per-person average.
+**Gastos** shows the personal balance, searchable expenses and group total. **Saldos** shows pending transfers across the group above each member's net balance. The planner searches for fewer payments within a bounded work budget. Tapping a payment or person filters to that member's read-only movements. Recording a payment reduces the outstanding amounts and adds a history entry.
 
-Recording an expense uses one form: amount, description and payer, then optional details followed by “¿Para quién?” for participants and the equal or exact split. Date, category and note appear under **Más detalles**. Forms fill the phone viewport; larger screens use bounded dialogs. The expense action footer stays visible within the scrolling dialog. A form keeps its original group and draft while shared data refreshes. Remote saves wait for acceptance; failures keep the draft and show an error.
+**Ajustes → Moneda** sets a device preference for MXN or USD and the currency for new groups. An editable MXN-per-USD rate converts displayed amounts and new entries. Stored balances, sync, CSV and JSON retain the group currency. Without a rate, and for legacy EUR groups, amounts stay in their original currency.
+
+Recording an expense uses one form: amount, description and payer, then participants and the equal or exact split. Date, category and note appear under **Más detalles**. Forms fill the phone viewport; larger screens use bounded dialogs. The expense action footer stays visible within the scrolling dialog. A form keeps its original group and draft while shared data refreshes. Remote saves wait for acceptance; failures keep the draft and show an error.
 
 Browser Back closes an open overlay before changing screens, preserving the form's group. Pending writes prevent dismissal until the result is known. Without an overlay, Back follows in-app history; reload restores a valid history route. An invitation opens its group while retaining unrelated groups.
 

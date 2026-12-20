@@ -32,13 +32,12 @@ Las actualizaciones se preparan en segundo plano y se activan al cerrar todas la
 
 ## Cómo funciona
 
-- **Grupos** es el inicio: cada plan muestra integrantes, moneda y saldo personal. Cada saldo conserva su moneda; no se suman monedas diferentes. En un grupo compartido sin identidad elegida se pide seleccionar un nombre.
-- La navegación inferior en teléfono y tablet ofrece **Grupos, Gasto y Ajustes**. Desde Gasto puedes elegir un grupo; dentro de uno, el gasto se registra allí.
-- El formulario de gasto reúne importe, descripción, quién pagó y reparto. Después de **Más detalles**, **¿Para quién?** permite elegir integrantes y dividir por igual o por importes exactos. Fecha, categoría y nota siguen siendo opcionales.
-- El detalle del grupo contiene **Gastos y Saldos**. Incluye edición y eliminación de gastos, búsqueda, filtros y orden. En teléfono, filtros y formularios abren una vista a pantalla completa; las transferencias sugeridas están en Saldos.
-- Balances por persona y sugerencias para saldar cuentas. Los importes se calculan en centavos enteros; no se convierten monedas.
-- Registro de pagos: anotar un pago solo actualiza las cuentas. **Splitcount no realiza transferencias de dinero.**
-- Los gastos y pagos se consultan dentro de cada grupo. Ajustes contiene apariencia, cuenta, respaldo e importación. En escritorio aparecen la barra lateral de grupos y una columna de transferencias.
+- En **Tus grupos** ves integrantes, moneda y saldo personal de cada plan. Si entraste por un enlace, elige tu nombre para ver tu saldo. El engrane abre **Ajustes**.
+- Pulsa **Añadir gasto** para elegir un grupo o usa el botón dentro del grupo. Indica importe, concepto, quién pagó y cómo repartirlo. **Más detalles** permite cambiar fecha y categoría o agregar una nota.
+- En **Gastos**, toca la lupa para buscar, filtrar y ordenar. Toca un gasto para editarlo o eliminarlo, o el nombre del grupo para cambiar integrantes y exportar el CSV.
+- En **Saldos**, los pagos pendientes buscan saldar a todo el grupo con el menor número de transferencias. Abajo, cada persona ve cuánto recibe en verde o debe en rojo. Toca un nombre o pago para ver los movimientos de esa persona y la × para volver al grupo.
+- **Registrar pago** permite anotar un pago parcial o completo y consultar el historial de pagos. Splitcount no transfiere dinero.
+- En **Ajustes → Moneda**, elige MXN o USD para este dispositivo y los grupos nuevos. Para convertir importes, indica cuántos pesos vale un dólar. Puedes editar el tipo de cambio después. Splitcount conserva los centavos originales en el grupo, el respaldo y el CSV. Los grupos anteriores en euros siguen en euros.
 
 Atrás cierra primero el formulario o filtro abierto y conserva el grupo de origen; después recorre el historial de pantallas. Mientras se confirma una escritura, el formulario permanece abierto. Recargar restaura la pantalla guardada en el historial del navegador cuando su grupo todavía existe.
 
@@ -68,7 +67,7 @@ Los grupos existentes que ya superen el cupo conservan sus datos y permiten edic
 
 En **Ajustes → Cuenta**, entra con Google para recuperar tus grupos, gastos, pagos y la identidad elegida en cada grupo en cualquier dispositivo. Puedes tener hasta **6 grupos compartidos** en tu cuenta y **grupos locales ilimitados**. Al crear un grupo con una cuenta aprobada, **Mi cuenta · sincronizado** está seleccionado por defecto y puedes elegir **Este dispositivo**; los locales se guardan solo en este navegador. Puedes seguir usando el modo invitado sin registrarte; la cuenta de Google no restringe los enlaces compartidos ni convierte la selección de integrante en un permiso de edición.
 
-Al entrar con una cuenta aprobada o comprobar la aprobación, Splitcount recupera primero los grupos de tu cuenta. Si encuentra grupos nuevos del modo invitado en ese navegador, pregunta **¿Importar tus grupos?**. Elige cuáles añadir con sus gastos y pagos. **Mi cuenta · sincronizado** los guarda en línea y usa el cupo de la cuenta. **Este dispositivo** copia solo los grupos locales al espacio de la cuenta en ese navegador, incluso si ya tienes seis sincronizados. Los originales siguen en modo invitado. No se sube ningún grupo sin confirmación.
+Al entrar con una cuenta aprobada o comprobar la aprobación, Splitcount recupera primero los grupos de tu cuenta. Si encuentra grupos nuevos del modo invitado en ese navegador, abre **Importar grupos**. Elige cuáles añadir con sus gastos y pagos. **Mi cuenta · sincronizado** los guarda en línea y usa el cupo de la cuenta. **Este dispositivo** copia solo los grupos locales al espacio de la cuenta en ese navegador, incluso si ya tienes seis sincronizados. Los originales siguen en modo invitado. No se sube ningún grupo sin confirmación.
 
 Si eliges **Ahora no**, puedes volver a **Ajustes → Cuenta → Añadir grupos de este dispositivo** en el mismo navegador. El aviso automático solo se repite para grupos nuevos en esa cuenta. Los ejemplos solo aparecen en la lista manual, sin seleccionar. Si falla una importación, los grupos que ya se añadieron se conservan y no se duplican al reintentar.
 
