@@ -81,7 +81,7 @@ function ExpenseDetail({ group, preference, expense: original, onClose, onEdit, 
   const expense = view.converted ? convertExpense(original, view.display) || original : original;
   const currency = expense === original ? group.currency : view.currency;
   const cat = CATEGORIES[expense.category] || CATEGORIES.other; const Icon = cat.icon;
-  return <Modal title={expense.title} subtitle={`${t(cat.name)} · ${fullDate(expense.date)}`} onClose={onClose}>
+  return <Modal className="compact-dialog expense-detail" title={expense.title} subtitle={`${t(cat.name)} · ${fullDate(expense.date)}`} onClose={onClose}>
     <div className="detail-total"><div className={`category-icon ${cat.color}`}><Icon size={26} /></div><strong>{formatMoney(expense.amount, currency)}</strong><span className="muted">{t('Pagó {name}', { name: memberName(group, expense.paidBy) })} · {currency}</span>
       {expense !== original && <small>{formatMoney(original.amount, group.currency)} {group.currency}</small>}</div>
     <h3>{t("Así se repartió")}</h3><div className="split-members">{expense.participants.map(id => { const index = group.members.findIndex(m => m.id === id); return <div className="split-member" key={id}><span className="person-label"><Avatar member={group.members[index]} index={index} small />{memberName(group, id)}</span><strong>{formatMoney(expense.shares[id], currency)}</strong></div>; })}</div>
@@ -142,16 +142,21 @@ function Workspace({ auth, pwa }) {
   });
   const { screen: route, navigate, openGroup, goBack } = useAppNavigation({ state, setState, onPop: handleOverlayBack, onNavigate: dismissJoin });
   const screen = preview ? 'group' : route;
+  const [settingsSection, setSettingsSection] = useState(null);
+  const showSettings = useCallback((section, replace = false) => {
+    setSettingsSection(section);
+    navigate('settings', { replace: replace || screen === 'settings' });
+  }, [navigate, screen]);
   const adminIntentHandled = useRef(false);
   useEffect(() => {
     if (!adminIntentHandled.current && new URLSearchParams(globalThis.location?.search).get('admin') === '1') {
       adminIntentHandled.current = true;
-      navigate('settings', { replace: true });
+      showSettings('admin', true);
     }
-    const openAdmin = event => { if (event.data?.type === 'OPEN_ADMIN_DASHBOARD') navigate('settings'); };
+    const openAdmin = event => { if (event.data?.type === 'OPEN_ADMIN_DASHBOARD') showSettings('admin'); };
     globalThis.navigator?.serviceWorker?.addEventListener('message', openAdmin);
     return () => globalThis.navigator?.serviceWorker?.removeEventListener('message', openAdmin);
-  }, [navigate]);
+  }, [showSettings]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('recent');
@@ -163,6 +168,10 @@ function Workspace({ auth, pwa }) {
   const [storageError, setStorageError] = useState(false);
   const [filtersOpen,setFiltersOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef(null);
+  useEffect(() => {
+    if (searchOpen) searchInput.current?.focus({ preventScroll: true });
+  }, [searchOpen]);
   const importRef = useRef(null);
   const activeGroups = state.groups.filter(item => !item._archived);
   const group = preview ?? state.groups.find(g => g.id === state.activeGroupId) ?? state.groups[0];
@@ -281,9 +290,10 @@ function Workspace({ auth, pwa }) {
       && (!search || `${exp.title} ${memberName(group, exp.paidBy)} ${exp.note}`.toLocaleLowerCase().includes(search)));
   }, [sortedExpenses, group, category, query]);
 
-  const openSettings = () => navigate('settings');
+  const openSettings = () => showSettings(null);
+  const openAccount = () => showSettings('account');
   const openSignIn = () => setModal({ type: 'signIn' });
-  const accountStatus = <button className="account-status" onClick={user ? openSettings : openSignIn}
+  const accountStatus = <button className="account-status" onClick={user ? openAccount : openSignIn}
     title={user ? t('Ajustes') : t('Iniciar sesión con Google')} aria-haspopup={user ? undefined : 'dialog'}>
     {user ? user.name || user.email : t('Sin sesión')}
   </button>;
@@ -292,7 +302,7 @@ function Workspace({ auth, pwa }) {
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e => {e.preventDefault();navigate('groups');}} aria-label={t("Splitcount, inicio")}><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" width="36" height="36" />Splitcount</a>
 
-      <nav className="main-nav" aria-label={t("Navegación principal")}><button className={screen === 'groups' || screen === 'group' ? 'active' : ''} onClick={() => navigate('groups')}><LayoutGrid size={19} />{t("Tus grupos")}</button><button className={screen === 'settings' ? 'active' : ''} onClick={() => navigate('settings')}><Settings size={19} />{t("Ajustes")}</button></nav>
+      <nav className="main-nav" aria-label={t("Navegación principal")}><button className={screen === 'groups' || screen === 'group' ? 'active' : ''} onClick={() => navigate('groups')}><LayoutGrid size={19} />{t("Tus grupos")}</button><button className={screen === 'settings' ? 'active' : ''} onClick={openSettings}><Settings size={19} />{t("Ajustes")}</button></nav>
       <div className="sidebar-section"><span>{t("Tus grupos")}</span><button className="icon-button" aria-label={t("Crear grupo")} onClick={() => { setModal({ type: 'group' }); }}><Plus size={17} /></button></div>
       <div className="group-nav">{activeGroups.map(g => <button key={g.id} className={g.id === group?.id ? 'selected' : ''} onClick={() => selectGroup(g.id)}><span className={`group-emoji ${g.id === 'oaxaca' ? 'sand' : g.id === 'casa' ? 'sage' : 'rose'}`}>{g.name.split(' ').filter(word => word.length > 2).slice(0,2).map(word => word[0]).join('')}</span><span>{g.name}</span>{g.id === group?.id && <span className="selected-dot" />}</button>)}</div>
       <button className="new-group" onClick={() => { setModal({ type: 'group' }); }}><Plus size={16} />{t("Crear un grupo")}</button>
@@ -325,14 +335,14 @@ function Workspace({ auth, pwa }) {
       <main>
         <PwaBanner pwa={pwa} showInstall={screen !== 'settings' && !preview} />
         {canSyncAccount && !auth.remembered && screen !== 'settings' && <p className="sync-error-banner" role="status">{t('Este navegador no pudo recordar tu sesión. Tendrás que volver a entrar al recargar.')}</p>}
-        {approvalBlocked && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(disabledReason.message)}<button onClick={() => navigate('settings')}>{t("Ver mi cuenta")}</button></div>}
+        {approvalBlocked && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(disabledReason.message)}<button onClick={openAccount}>{t("Ver mi cuenta")}</button></div>}
         {accountId && !auth.session && <div className="sync-error-banner" role="status">{t("Tu sesión venció. Conservamos tus grupos y formularios.")}<button onClick={openSignIn}>{t("Volver a iniciar sesión")}</button></div>}
         {accountId && auth.session && accountSync.error && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(accountSync.error)}<button onClick={() => { void accountSync.refresh(); }}>{t("Reintentar")}</button></div>}
         {accountId && accountSync.status === 'pending' && screen === 'groups' && <p className="account-loading" role="status">{t("Recuperando tus grupos de la cuenta…")}</p>}
         {storageError && <div className="storage-warning" role="alert">{t("No se pudieron guardar los cambios en este navegador. Descarga un respaldo antes de salir.")}<button onClick={exportJSON}>{t("Descargar respaldo")}</button></div>}
         {screen === 'groups' ? <HomeScreen groups={activeGroups} archived={state.groups.filter(item => item._archived)} preference={preference} onOpen={selectGroup} onCreate={() => setModal({ type: 'group' })} onAdd={addExpense}
           onArchive={toggleArchive} onDelete={group => setModal({ type: 'deleteGroup', group })} />
-          : screen === 'settings' ? <SettingsScreen pwa={pwa} theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
+          : screen === 'settings' ? <SettingsScreen section={settingsSection} onSection={setSettingsSection} pwa={pwa} theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
             setPreference(next);
             if (!saveCurrency(next)) setToast(t('No se pudo guardar la preferencia en este dispositivo.'));
           }} onExport={exportJSON} onImport={() => importRef.current.click()} onHelp={() => setModal({ type: 'help' })}
@@ -343,21 +353,23 @@ function Workspace({ auth, pwa }) {
             await joinGroup();
             setToast(accountId ? t('Grupo guardado en tu cuenta') : t('Guardado en este dispositivo'));
           }} />}
+          {me && <div className="mini-summary">{balanceLabel(myBalance)}<Balance value={myBalance} money={money} unit /></div>}
           {tab === 'expenses' ? <>
-            {me && <div className="mini-summary">{balanceLabel(myBalance)}<Balance value={myBalance} money={money} unit /></div>}
             <GroupTabs tab={tab} onTab={setTab}>
-              <button className="icon-button" aria-label={t('Buscar gastos')} aria-expanded={searchOpen} onClick={searchOpen ? clearSearch : () => setSearchOpen(true)}>
+              <button className="icon-button" aria-label={t('Buscar gastos')} aria-expanded={searchOpen} aria-controls="expense-search" onClick={searchOpen ? clearSearch : () => setSearchOpen(true)}>
                 {searchOpen ? <X size={20} /> : <Search size={20} />}
               </button>
             </GroupTabs>
-            {searchOpen && <>
-              <div className="expense-toolbar">
-                <div className="search-field"><Search size={17} /><input autoFocus aria-label={t('Buscar gastos')} placeholder={t('Buscar un gasto...')} value={query} onChange={e => setQuery(e.target.value)} />
-                  {query && <button className="icon-button" aria-label={t('Limpiar búsqueda')} onClick={() => setQuery('')}><X size={14} /></button>}</div>
-                <button className="icon-button filter-toggle" aria-label={t('Filtrar y ordenar gastos')} onClick={() => setFiltersOpen(true)}><Filter size={19} />{(category !== 'all' || sort !== 'recent') && <span className="filter-dot" />}</button>
+            <div id="expense-search" className="expense-search" inert={!searchOpen}>
+              <div>
+                <div className="expense-toolbar">
+                  <div className="search-field"><Search size={17} /><input ref={searchInput} aria-label={t('Buscar gastos')} placeholder={t('Buscar un gasto...')} value={query} onChange={e => setQuery(e.target.value)} />
+                    {query && <button className="icon-button" aria-label={t('Limpiar búsqueda')} onClick={() => setQuery('')}><X size={14} /></button>}</div>
+                  <button className="icon-button filter-toggle" aria-label={t('Filtrar y ordenar gastos')} onClick={() => setFiltersOpen(true)}><Filter size={19} />{(category !== 'all' || sort !== 'recent') && <span className="filter-dot" />}</button>
+                </div>
+                <small className="muted">{t(filteredExpenses.length === 1 ? '{count} resultado' : '{count} resultados', { count: filteredExpenses.length })}</small>
               </div>
-              <small className="muted">{t(filteredExpenses.length === 1 ? '{count} resultado' : '{count} resultados', { count: filteredExpenses.length })}</small>
-            </>}
+            </div>
             {filteredExpenses.length ? <div className="expense-list">{filteredExpenses.map(exp =>
               <DatedRow key={exp.id} expense={exp} group={group} me={me} dateLabel={dateLabel} money={money} onOpen={openDetail} />
             )}</div> : <EmptyState filtered={!!query || category !== 'all'} />}
@@ -389,7 +401,7 @@ function Workspace({ auth, pwa }) {
     {joinState && <JoinDialog error={joinState.error} onRetry={() => openInvite()} onClose={() => navigate('groups', { replace: true })} />}
     {modal?.type === 'share' && group && <ShareDialog pendingApproval={pendingApproval} group={group} blockedReason={disabledReason?.message}
       alreadyRegistered={!!accountId && sharedCreationId(state.groups, group.id) !== group.id} sharedCount={countSharedGroups(state.groups)} signedIn={!!accountId}
-      onSignIn={() => { setModal(null); navigate('settings'); }} onClose={() => setModal(null)} onShare={async () => {
+      onSignIn={() => { setModal(null); openAccount(); }} onClose={() => setModal(null)} onShare={async () => {
         const shared = accountId ? await accountSync.createGroup(group) : await shareGroup(group);
         openGroup(shared.id, { replace: true });
       }} />}

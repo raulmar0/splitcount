@@ -13,8 +13,7 @@ export default function GoogleAccount({ auth, theme, accountSync, count = 0, sha
     try { await auth.refreshAccess(); } catch (error) { setError(error.message); }
     finally { setChecking(false); }
   }
-  return <section className="settings-section google-account" aria-labelledby="account-heading">
-    <h2 id="account-heading">{t("Cuenta")}</h2>
+  return <div className="google-account">
     {auth.account ? <>
       <div className="account-profile"><span className="avatar" aria-hidden="true">{(auth.account.name || auth.account.email).slice(0, 1).toUpperCase()}</span><div><strong>{auth.account.name || t("Tu cuenta de Google")}</strong><span>{auth.account.email}</span></div></div>
       <p className="account-verified" role="status"><Cloud size={16} />{!auth.session ? t("Sesión vencida · copia conservada") : auth.access?.status === 'pending' ? t('Aprobación pendiente · {count} de 1 grupo compartido', { count: sharedCount }) : auth.access?.status === 'rejected' ? t("Sin acceso a sincronización") : accountSync.status === 'pending' ? t("Recuperando tus grupos…") : t('{used} de {limit} grupos compartidos · {local} locales', { used: sharedCount, limit: sharedGroupLimit(true), local: count - sharedCount })}</p>
@@ -36,5 +35,5 @@ export default function GoogleAccount({ auth, theme, accountSync, count = 0, sha
     </>}
     <p className="settings-note">{t("Grupos locales ilimitados y sin límite de movimientos en ambos modos.")}</p>
     <p className="settings-note">{auth.access?.status === 'pending' ? t("Tus grupos siguen en el espacio invitado de este navegador, también al cerrar sesión. Al aprobarte podrás incorporarlos a tu cuenta desde Ajustes; sus originales se conservan.") : auth.account ? t("Tus grupos compartidos se recuperan al entrar con esta cuenta en otro dispositivo. Los locales permanecen en este navegador. Cerrar sesión limpia la copia de los compartidos y conserva los locales para cuando vuelvas a entrar.") : t("Con una cuenta aprobada puedes recuperar tus grupos en otros dispositivos. Tus grupos locales solo se incorporan cuando tú los eliges.")}</p>
-  </section>;
+  </div>;
 }

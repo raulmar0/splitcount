@@ -43,9 +43,38 @@ test('horizontal drags reveal actions only for the target row and never commit a
   assert.deepEqual(actions, []);
   await act(async () => menu.findAllByType('button')[0].props.onClick());
   assert.equal(menu.props.inert, true);
-  await act(async () => row.findByProps({ 'aria-expanded': false }).props.onClick());
+  await act(async () => row.props.onKeyDown({ key: 'ArrowLeft', preventDefault() {} }));
+  assert.equal(menu.props.inert, false);
   await act(async () => menu.findAllByType('button')[1].props.onClick());
   assert.deepEqual(actions, [['archive', groups[1].id], ['delete', groups[1].id]]);
+});
+
+test('only an uninterrupted hold reveals actions and consumes the following tap', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await act(async () => {
+    root = Renderer.create(React.createElement(HomeScreen, { groups, archived: [], onArchive() {} }));
+  });
+  const row = root.root.findAllByType('div').find(node => node.props.onPointerDown);
+  const menu = row.findByProps({ className: 'group-actions' });
+  assert.equal(row.findAllByType('button').length, 3);
+  const event = { button: 0, buttons: 1, isPrimary: true, pointerId: 1, clientX: 200, clientY: 100,
+    currentTarget: { lastElementChild: { offsetWidth: 160 } } };
+  for (const cancel of ['onPointerCancel', 'onPointerLeave', 'onPointerUp', 'onPointerMove']) {
+    await act(async () => {
+      row.props.onPointerDown(event);
+      row.props[cancel]({ ...event, clientY: 125 });
+      t.mock.timers.tick(600);
+    });
+    assert.equal(menu.props.inert, true);
+  }
+  await act(async () => { row.props.onPointerDown(event); t.mock.timers.tick(499); });
+  assert.equal(menu.props.inert, true);
+  await act(async () => t.mock.timers.tick(1));
+  row.props.onPointerUp({ ...event, type: 'pointerup' });
+  assert.equal(menu.props.inert, false);
+  let stopped = false;
+  row.props.onClickCapture({ detail: 1, stopPropagation() { stopped = true; } });
+  assert.ok(stopped);
 });
 
 test('native share and copy use the same direct link without asking for contact details', async t => {

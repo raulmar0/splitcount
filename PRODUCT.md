@@ -8,9 +8,9 @@ The app starts at **Tus grupos**, a list of plans with member counts, currency a
 
 The home header opens **Ajustes**. The bottom action adds an expense to the open group or asks which group to use from home. Desktop adds a sidebar. Tapping the group title opens group actions, including member editing and CSV export.
 
-**Gastos** shows the personal balance, searchable expenses and group total. **Saldos** shows pending transfers across the group above each member's net balance. The planner searches for fewer payments within a bounded work budget. Tapping a payment or person filters to that member's read-only movements. Recording a payment reduces the outstanding amounts and adds a history entry.
+The personal balance stays visible across both tabs when the viewer has chosen a member. **Gastos** shows searchable expenses and the group total. **Saldos** shows pending transfers across the group above each member's net balance. The planner searches for fewer payments within a bounded work budget. Tapping a payment or person filters to that member's read-only movements. Recording a payment reduces the outstanding amounts and adds a history entry.
 
-**Ajustes → Moneda** sets a device preference for MXN or USD and the currency for new groups. An editable MXN-per-USD rate converts displayed amounts and new entries. Stored balances, sync, CSV and JSON retain the group currency. Without a rate, and for legacy EUR groups, amounts stay in their original currency.
+**Ajustes → Moneda** sets a device preference for MXN, USD or EUR and the currency for new groups. Editable rates in pesos per dollar and pesos per euro convert displayed amounts and new entries. Stored balances, sync, CSV and JSON retain the group currency. When a required rate is missing, amounts stay in their original currency.
 
 Recording an expense uses one form: amount, description and payer, then participants and the equal or exact split. Date, category and note appear under **Más detalles**. Forms fill the phone viewport; larger screens use bounded dialogs. The expense action footer stays visible within the scrolling dialog. A form keeps its original group and draft while shared data refreshes. Remote saves wait for acceptance; failures keep the draft and show an error.
 

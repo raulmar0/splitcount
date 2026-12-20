@@ -13,15 +13,35 @@ test('the device stores a valid MXN/USD rate to four decimal places', () => {
   assert.ok(saveCurrency(preference, storage));
   assert.equal(saveCurrency({ currency: 'EUR', rate: 0 }, storage), false);
   assert.deepEqual(loadCurrency(storage), preference);
+  const euros = { ...preference, currency: 'EUR', euroRate: 211122 };
+  assert.ok(saveCurrency(euros, storage));
+  assert.equal(saveCurrency({ ...euros, euroRate: -1 }, storage), false);
+  assert.deepEqual(loadCurrency(storage), euros);
 });
 
-test('without a rate or for a legacy euro group, the original currency stays visible', () => {
+test('without all required rates, the original currency stays visible', () => {
   const dollars = groupMoney({ currency: 'USD' }, { currency: 'MXN', rate: null });
   assert.equal(dollars.currency, 'USD');
   assert.equal(dollars.format(1230), '$12.30');
   const euros = groupMoney({ currency: 'EUR' }, { currency: 'USD', rate: 180000 });
   assert.equal(euros.currency, 'EUR');
   assert.equal(euros.display(1230), 1230);
+  assert.equal(groupMoney({ currency: 'USD' }, { currency: 'EUR', euroRate: 200000 }).converted, false);
+});
+
+test('EUR uses its own peso rate and rounds only once across USD/EUR', () => {
+  const preference = { currency: 'EUR', rate: 178425, euroRate: 200000 };
+  const fromMXN = groupMoney({ currency: 'MXN' }, preference);
+  assert.equal(fromMXN.currency, 'EUR');
+  assert.equal(fromMXN.rateLabel, '1 EUR = 20 MXN');
+  assert.equal(fromMXN.display(-1010), -51);
+  assert.equal(fromMXN.original(51), 1020);
+  const fromUSD = groupMoney({ currency: 'USD' }, preference);
+  assert.equal(fromUSD.display(10000), 8921);
+  assert.equal(fromUSD.display(14), 12);
+  assert.equal(fromUSD.original(10000), 11209);
+  assert.equal(groupMoney({ currency: 'EUR' }, { ...preference, currency: 'USD' }).display(10000), 11209);
+  assert.equal(groupMoney({ currency: 'EUR' }, { ...preference, currency: 'MXN' }).display(55), 1100);
 });
 
 test('conversions round to the nearest cent in both directions without losing small debts', () => {

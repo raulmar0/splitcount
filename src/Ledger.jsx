@@ -98,15 +98,14 @@ export function Balances({ group, me, balances, money, dateLabel, modal, setModa
     </button>;
   }
   return <>
-    {member && <div className="mini-summary"><span>{selected === me ? balanceLabel(value) :
-      t(value > 0 ? '{name} recibe' : value < 0 ? '{name} debe' : '{name} está al día', { name: member.name })}</span>
-      <Balance value={value} money={money} unit /></div>}
     <GroupTabs tab="balances" onTab={onTab}>
       <button className="icon-button" aria-label={t('Filtrar por persona')} onClick={() => setModal({ type: 'memberFilter' })}><Users size={20} /></button>
     </GroupTabs>
     {member ? <section>
       <div className="ledger-heading"><h3>{selected === me ? t('Tus movimientos') : t('Movimientos de {name}', { name: member.name })}</h3>
         <button className="icon-button" aria-label={t('Quitar filtro')} onClick={() => filter(null)}><X size={20} /></button></div>
+      {selected !== me && <div className="mini-summary"><span>{t(value > 0 ? '{name} recibe' : value < 0 ? '{name} debe' : '{name} está al día', { name: member.name })}</span>
+        <Balance value={value} money={money} unit /></div>}
       {movements.length ? movements.map(item => <DatedRow key={item.payment ? `p:${item.payment.id}` : `e:${item.expense.id}`}
         {...item} group={group} me={me} dateLabel={dateLabel} money={money} />) : <p className="muted">{t('Aún no hay movimientos.')}</p>}
     </section> : <>
@@ -126,7 +125,7 @@ export function Balances({ group, me, balances, money, dateLabel, modal, setModa
         </button>)}
       </section>
     </>}
-    {money.converted && <small className="muted">1 USD = {money.rate} MXN · {t('Importes redondeados')}</small>}
+    {money.converted && <small className="muted">{money.rateLabel} · {t('Importes redondeados')}</small>}
     <footer className="action-bar">
       {due.length ? <button className="button primary" onClick={() => due.length === 1 ? openPayment(due[0]) : setModal({ type: 'choosePayment' })}><Check size={18} />{t('Registrar pago')}</button>
         : member ? <button className="button secondary" onClick={() => filter(null)}>{t('Ver todos los saldos')}</button>

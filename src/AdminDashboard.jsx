@@ -63,8 +63,8 @@ export default function AdminDashboard({ auth }) {
   const [filter, setFilter] = useState('pending');
   if (!auth.session || !auth.access?.isAdmin || auth.access.status !== 'approved') return null;
   const filtered = accounts.filter(account => account.status === filter);
-  return <section className="settings-section admin-dashboard" aria-labelledby="admin-heading">
-    <div className="admin-heading"><div><h2 id="admin-heading">{t("Administración")}</h2><p>{t("Aprueba las cuentas que pueden sincronizar grupos con Google.")}</p></div><button className="icon-button" aria-label={t("Actualizar solicitudes")} onClick={() => { void refresh(); }} disabled={loading || !!busy}><RefreshCw size={18} /></button></div>
+  return <div className="admin-dashboard">
+    <div className="admin-heading"><p>{t("Aprueba las cuentas que pueden sincronizar grupos con Google.")}</p><button className="icon-button" aria-label={t("Actualizar solicitudes")} onClick={() => { void refresh(); }} disabled={loading || !!busy}><RefreshCw size={18} /></button></div>
     <div className="admin-filters" role="group" aria-label={t("Estado de las cuentas")}>{FILTERS.map(([status, label]) => <button key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>{t(label)}<span>{accounts.filter(row => row.status === status).length}</span></button>)}</div>
     {error && <p className="form-error" role="alert">{t(error)}</p>}
     {loading && <p className="settings-note" role="status">{t("Actualizando solicitudes…")}</p>}
@@ -76,5 +76,5 @@ export default function AdminDashboard({ auth }) {
       </div>
     </li>)}</ul> : !loading && <p className="admin-empty">{filter === 'pending' ? t("No hay solicitudes pendientes.") : filter === 'approved' ? t("Todavía no has aprobado ninguna cuenta.") : t("No hay cuentas rechazadas.")}</p>}
     <PushSettings auth={auth} />
-  </section>;
+  </div>;
 }

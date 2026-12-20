@@ -34,12 +34,12 @@ La web y la app instalada buscan actualizaciones al abrir, al volver, al recuper
 
 ## Cómo funciona
 
-- En **Tus grupos**, desliza a la izquierda o toca **⋯** para archivar o eliminar un grupo. Archivar lo oculta en este navegador sin liberar cupo. En **Archivados** puedes desarchivarlo. Eliminar pide confirmación y, si el grupo es compartido, solo te quita de la lista de acceso de tu cuenta o dispositivo.
+- En **Tus grupos**, desliza una fila a la izquierda o mantenla presionada para ver **Archivar** y **Eliminar**. Con el teclado, usa la flecha izquierda y luego Tab. Archivar lo oculta en este navegador sin liberar cupo. En **Archivados** puedes desarchivarlo. Eliminar pide confirmación y, si el grupo es compartido, solo te quita de la lista de acceso de tu cuenta o dispositivo.
 - Pulsa **Añadir gasto** para elegir un grupo o usa el botón dentro del grupo. Indica importe, concepto, quién pagó y cómo repartirlo. Splitcount recuerda el último pagador que usaste en ese grupo y puedes cambiarlo en cada gasto. **Más detalles** permite cambiar fecha y categoría o agregar una nota.
-- En **Gastos**, toca la lupa para buscar, filtrar y ordenar. Toca un gasto para editarlo o eliminarlo, o el nombre del grupo para cambiar integrantes y exportar el CSV.
+- En **Gastos**, toca la lupa para buscar, filtrar y ordenar. Toca un gasto para abrir su detalle, leer la nota, editarlo o eliminarlo. Tu saldo se mantiene sobre las pestañas al cambiar entre **Gastos** y **Saldos**. Toca el nombre del grupo para cambiar integrantes y exportar el CSV.
 - En **Saldos**, los pagos pendientes buscan saldar a todo el grupo con el menor número de transferencias. Abajo, cada persona ve cuánto recibe en verde o debe en rojo. Toca un nombre o pago para ver los movimientos de esa persona y la × para volver al grupo.
 - **Registrar pago** permite anotar un pago parcial o completo y consultar el historial de pagos. Splitcount no transfiere dinero.
-- En **Ajustes → Moneda**, elige MXN o USD para este dispositivo y los grupos nuevos. Para convertir importes, indica cuántos pesos vale un dólar. Puedes editar el tipo de cambio después. Splitcount conserva los centavos originales en el grupo, el respaldo y el CSV. Los grupos anteriores en euros siguen en euros.
+- En **Ajustes**, toca una sección para desplegarla. En **Moneda**, elige MXN, USD o EUR para este dispositivo y los grupos nuevos. Para convertir importes, indica cuántos pesos vale un dólar o un euro. Para convertir entre dólares y euros hacen falta ambos tipos de cambio. Mientras falte alguno, verás los importes en su moneda original. El grupo, el respaldo y el CSV conservan los centavos originales.
 
 Atrás cierra primero el formulario o filtro abierto y conserva el grupo de origen; después recorre el historial de pantallas. Mientras se confirma una escritura, el formulario permanece abierto. Recargar restaura la pantalla guardada en el historial del navegador cuando su grupo todavía existe.
 

@@ -3,9 +3,10 @@ import { MAX_AMOUNT, splitAmount } from './domain.js';
 
 const key = 'splitcount-currency-v1';
 const validRate = rate => Number.isSafeInteger(rate) && rate > 0 && rate <= 10000000;
-const validPreference = value => ['USD', 'MXN'].includes(value?.currency) && (value.rate === null || validRate(value.rate));
+const validPreference = value => ['MXN', 'USD', 'EUR'].includes(value?.currency)
+  && (value.rate === null || validRate(value.rate)) && (value.euroRate == null || validRate(value.euroRate));
 
-// Store MXN per USD in ten-thousandths. The device preference is not part of a shared ledger.
+// Rates are ten-thousandths of a peso per unit. Keep the original USD storage key.
 export function parseRate(text) {
   const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(text.trim());
   if (!match) return null;
@@ -35,9 +36,12 @@ function convert(cents, numerator, denominator) {
 }
 
 export function groupMoney(group, preference) {
-  const converted = !!preference?.rate && group.currency !== 'EUR' && preference.currency !== group.currency;
+  const rates = { MXN: 10000, USD: preference?.rate, EUR: preference?.euroRate };
+  const n = rates[group.currency], d = rates[preference?.currency];
+  const converted = !!(n && d) && preference.currency !== group.currency;
   const currency = converted ? preference.currency : group.currency;
-  const [n, d] = !converted ? [1, 1] : currency === 'USD' ? [10000, preference.rate] : [preference.rate, 10000];
+  const rateLabel = converted ? [group.currency, currency].filter(code => code !== 'MXN')
+    .map(code => `1 ${code} = ${rates[code] / 10000} MXN`).join(' · ') : null;
   const display = cents => converted ? convert(cents, n, d) : cents;
   const original = cents => converted ? convert(cents, d, n) : cents;
   const formatter = new Intl.NumberFormat(getLocale(), {
@@ -48,7 +52,7 @@ export function groupMoney(group, preference) {
     if (cents && !value) return `<${formatter.format(0.01)}`;
     return formatter.format(value / 100);
   }
-  return { currency, converted, display, original, format, rate: converted ? preference.rate / 10000 : null };
+  return { currency, converted, display, original, format, rateLabel };
 }
 
 // Round running totals, not individual shares, so the displayed parts sum to the total.

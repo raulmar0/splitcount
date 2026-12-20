@@ -29,11 +29,11 @@ Signed balances pair a plus sign with the mint accent for money to receive and a
 
 The base stylesheet targets 320–430px phones with 16px page gutters. The sticky home header holds Splitcount and **Ajustes**. Inside a group the header holds Back, a tappable group title and Share. A fixed bottom bar keeps the primary action above the safe area.
 
-**Tus grupos** uses a single list with a member count, currency and local/shared status below the group name. Each personal balance aligns to the right. **Ajustes → Moneda** is the only currency switch. It changes how the device displays MXN and USD amounts while preserving each group's original currency.
+**Tus grupos** uses a single list with a member count, currency and local/shared status below the group name. Each personal balance aligns to the right. A left swipe or long press reveals archive and delete actions. **Ajustes** shows current values in rows that expand one at a time. **Moneda** switches the display between MXN, USD and EUR while preserving each group's original currency.
 
-**Gastos** places the personal balance above the tabs and the group total beside the bottom action. The search button reveals search, filters and ordering. **Saldos** lists the entire group's pending transfers above net balances. A payment or person opens a read-only list of that person's movements. The × clears this filter. Payment history stays accessible beside the pending count.
+The personal balance stays above both tabs. **Gastos** places the group total beside the bottom action. Search, filters and ordering slide in below the tabs. A compact dialog shows an expense's note, split and actions. **Saldos** lists the entire group's pending transfers above net balances. A payment or person opens a read-only list of that person's movements. The × clears this filter. Payment history stays accessible beside the pending count.
 
-Expense entry uses outlined amount, description and payer fields, then the split selector and participants. Date, category and note sit under **Más detalles**. Validation focuses the relevant field. Exact splits display the remaining amount and allow zero shares when the total matches. Segmented controls have a 34px track and 44px touch targets.
+Expense entry starts with amount, description and payer, then the split selector and participants. Date, category and note sit under **Más detalles**. Text fields signal focus with a change in border color. Validation focuses the relevant field. Exact splits display the remaining amount and allow zero shares when the total matches. Segmented controls have a 34px track and 44px touch targets.
 
 ## Progressive enhancements
 

@@ -1,6 +1,5 @@
 // Spanish source → English, French, Portuguese, Italian.
 export default {
-  'Opciones de {name}': ['Options for {name}', 'Options de {name}', 'Opções de {name}', 'Opzioni per {name}'],
   'Archivar': ['Archive', 'Archiver', 'Arquivar', 'Archivia'],
   'Desarchivar': ['Unarchive', 'Désarchiver', 'Desarquivar', 'Ripristina'],
   'Archivados': ['Archived', 'Archivés', 'Arquivados', 'Archiviati'],
@@ -35,6 +34,7 @@ export default {
   'Otro pago': ['Other payment', 'Autre paiement', 'Outro pagamento', 'Altro pagamento'],
   'Local': ['Local', 'Local', 'Local', 'Locale'],
   'Pesos por dólar': ['Pesos per dollar', 'Pesos par dollar', 'Pesos por dólar', 'Pesos per dollaro'],
+  'Pesos por euro': ['Pesos per euro', 'Pesos par euro', 'Pesos por euro', 'Pesos per euro'],
   'Aplicar': ['Apply', 'Appliquer', 'Aplicar', 'Applica'],
   'Indica el tipo de cambio para ver gastos, pagos y saldos sin modificar los originales.': ['Enter the exchange rate to view expenses, payments and balances without changing the originals.', 'Indiquez le taux pour voir les dépenses, paiements et soldes sans modifier les originaux.', 'Informe a taxa de câmbio para ver despesas, pagamentos e saldos sem alterar os originais.', 'Indica il tasso di cambio per vedere spese, pagamenti e saldi senza modificare gli originali.'],
   'Los grupos nuevos usan esta moneda. Los importes originales se conservan.': ['New groups use this currency. Original amounts stay unchanged.', 'Les nouveaux groupes utilisent cette devise. Les montants d’origine sont conservés.', 'Novos grupos usam esta moeda. Os valores originais são mantidos.', 'I nuovi gruppi usano questa valuta. Gli importi originali restano invariati.'],
