@@ -5,8 +5,8 @@ import Renderer from 'react-test-renderer';
 import { GroupStore, handleRequest } from '../sync-server/src/service.js';
 import { AccountStore } from '../sync-server/src/account-store.js';
 import { accountRequest, validateDirectory } from '../src/account-sync.js';
-import { accountStorageKey, clearAccountCache, emptyState, loadWorkspace, saveWorkspace } from '../src/workspace-storage.js';
-import { STORAGE_KEY } from '../src/domain.js';
+import { accountStorageKey, clearAccountCache, emptyState, guestImportOffer, loadWorkspace, missingGuestGroups, rememberGuestOffer, saveWorkspace } from '../src/workspace-storage.js';
+import { calculateBalances, STORAGE_KEY } from '../src/domain.js';
 import { fetchSharedGroup, commitSharedGroup } from '../src/sync.js';
 import useAccountSync from '../src/useAccountSync.js';
 import useGroupSync from '../src/useGroupSync.js';
@@ -623,6 +623,37 @@ test('lost create responses retry with one ledger and changed bootstrap data is 
   assert.equal(source.name, 'Viaje con amigos');
 });
 
+test('an account offers only new guest groups and preserves the original ledger after import or dismissal', async () => {
+  const service = cloud(), a = await mount(service.auth());
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const trip = { ...local(), expenses: [expense('dinner')], settlements: [{ id: 'payment', from: 'ana', to: 'you', amount: 173, date: '2026-10-29' }] };
+  const deferred = local(), demo = { ...local(), isDemo: true };
+  const guest = { version: 1, groups: [trip, deferred, demo], activeGroupId: trip.id };
+  assert.ok(saveWorkspace(guest, null, storage));
+  const offer = guestImportOffer('A', a.current.state.groups, storage);
+  assert.deepEqual(offer, [trip, deferred]);
+  assert.equal(service.ledgers.size, 0);
+  await act(async () => a.current.account.incorporate([offer[0]]));
+  const recovered = await mount(service.auth());
+  const [imported] = recovered.current.state.groups;
+  assert.notEqual(imported.id, trip.id);
+  assert.equal(imported._selfId, 'you');
+  assert.deepEqual(imported.expenses, trip.expenses);
+  assert.deepEqual(imported.settlements, trip.settlements);
+  assert.deepEqual(calculateBalances(imported), { you: 327, ana: -327 });
+  assert.deepEqual(guestImportOffer('A', [imported], storage), [deferred]);
+  rememberGuestOffer('A', offer, storage);
+  assert.deepEqual(guestImportOffer('A', [imported], storage), []);
+  assert.deepEqual(guestImportOffer('B', [], storage), [trip, deferred]);
+  assert.deepEqual(missingGuestGroups(guest.groups, [imported]), [deferred, demo]);
+  assert.deepEqual(loadWorkspace(null, storage), guest);
+  const next = local();
+  assert.ok(saveWorkspace({ ...guest, groups: [...guest.groups, next] }, null, storage));
+  assert.deepEqual(guestImportOffer('A', [imported], storage), [next]);
+  assert.deepEqual(guestImportOffer('A', [imported, next], storage), []);
+});
+
 test('explicit incorporation preserves guest originals, reuses existing ledgers, and keeps completed groups on partial failure', async () => {
   const service = cloud(), other = await mount(service.auth('other'));
   let shared;
@@ -632,6 +663,7 @@ test('explicit incorporation preserves guest originals, reuses existing ledgers,
   assert.equal(a.current.state.groups.length, 0, 'nothing uploads before explicit incorporation');
   await act(async () => a.current.account.incorporate([source, shared]));
   assert.equal(a.current.state.groups.length, 2);
+  assert.deepEqual(missingGuestGroups([source, shared], a.current.state.groups), []);
   assert.equal(JSON.stringify(source), original);
   assert.equal(service.ledgers.size, 2);
   await act(async () => a.current.account.incorporate([source, shared]));

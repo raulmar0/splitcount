@@ -13,7 +13,7 @@ import { loadTheme, saveTheme } from './themes.js';
 import useGroupSync from './useGroupSync.js';
 import useGoogleAuth from './useGoogleAuth.js';
 import useAccountSync from './useAccountSync.js';
-import { asGuestWorkspace, loadWorkspace, saveWorkspace } from './workspace-storage.js';
+import { asGuestWorkspace, guestImportOffer, loadWorkspace, missingGuestGroups, rememberGuestOffer, saveWorkspace } from './workspace-storage.js';
 import AuthContext from './AuthContext.js';
 import AccountImportDialog from './AccountImportDialog.jsx';
 import InstallBanner from './InstallBanner.jsx';
@@ -160,13 +160,34 @@ function Workspace({ auth }) {
   const { status: syncStatus, error: syncError, joinState, joinGroup, dismissJoin, retrySync, saveGroup, shareGroup } = useGroupSync({ state, setState, enabled: groupSyncEnabled, disabledReason, signal: groupSyncSignal, registerShared: accountId ? (remote, options) => registerSharedRef.current(remote, options) : undefined, onJoined: remote => { openGroup(remote.id,{replace:true}); setTab('expenses'); setQuery(''); setCategory('all'); setModal(remote._selfId ? null : { type: 'identity' }); } });
   const accountSync = useAccountSync({ auth, state, setState, paused: !!modal || !!joinState });
   registerSharedRef.current = accountSync.registerShared;
+  const checkedGuestGroups = useRef(false);
+  useEffect(() => {
+    if (checkedGuestGroups.current || !canSyncAccount || accountSync.status !== 'synced' || accountSync.busy) return;
+    if (modal || joinState || filtersOpen) return;
+    checkedGuestGroups.current = true;
+    const groups = guestImportOffer(accountId, state.groups);
+    if (groups.length) setModal({ type: 'accountImport', groups });
+  }, [accountId, canSyncAccount, accountSync.status, accountSync.busy, state.groups, modal, joinState, filtersOpen]);
+  function closeAccountImport() {
+    rememberGuestOffer(accountId, modal.groups);
+    setModal(null);
+  }
+  async function importGuestGroups(groups, storage) {
+    if (storage === 'local') await accountSync.restoreBackup(groups);
+    else await accountSync.incorporate(groups);
+    closeAccountImport();
+    navigate('groups', { replace: true });
+    setToast(storage === 'local' ? t('Guardado en este dispositivo') : t('Grupos añadidos a tu cuenta.'));
+  }
   if(modal || filtersOpen || joinState) overlayHistory.current={state:globalThis.history?.state,url:globalThis.location?.href};
   function handleOverlayBack() {
     if(!modal && !filtersOpen && !joinState)return true;
     const snapshot=overlayHistory.current;
     if(snapshot)globalThis.history?.pushState(snapshot.state,'',snapshot.url);
     if(globalThis.document?.querySelector('dialog[open][data-close-disabled="true"]'))return false;
-    setModal(null);setFiltersOpen(false);dismissJoin();return false;
+    if (modal?.type === 'accountImport') closeAccountImport();
+    else setModal(null);
+    setFiltersOpen(false);dismissJoin();return false;
   }
   const updateGroup = (updated, before = group) => saveGroup(updated, before);
   useEffect(() => { document.documentElement.dataset.theme = theme; saveTheme(theme); }, [theme]);
@@ -275,7 +296,7 @@ function Workspace({ auth }) {
     {modal?.type === 'deleteGroup' && <ConfirmDialog title={group._shared ? t("¿Salir de este grupo?") : t("¿Eliminar este grupo?")} message={accountId && group._shared ? t('“{name}” se quitará de tu cuenta en todos tus dispositivos. Los demás conservarán su acceso; puedes volver con el enlace.', { name: group.name }) : group._shared ? t('“{name}” se quitará de este dispositivo. Los demás conservarán su acceso; puedes volver con el enlace.', { name: group.name }) : t('“{name}” y sus movimientos se eliminarán de este dispositivo. Puedes descargar un respaldo antes.', { name: group.name })} label={group._shared ? t("Salir del grupo") : t("Eliminar")} onClose={() => setModal(null)} onConfirm={async () => { if(accountId && group._shared)await accountSync.leaveGroup(group);else setState(current => {const groups=current.groups.filter(g => g.id!==group.id);return {...current,groups,activeGroupId:groups[0]?.id||null};}); navigate('groups',{replace:true});setModal(null);setToast(accountId && group._shared ? t("Saliste del grupo en tu cuenta.") : group._shared ? t("Saliste del grupo en este dispositivo.") : t("Grupo eliminado.")); }} />}
     {modal?.type === 'deletePayment' && <ConfirmDialog title={t("¿Eliminar este pago?")} message={t("Los balances volverán a incluir el importe de este pago.")} onClose={() => setModal(null)} onConfirm={async () => { await updateGroup({ ...group, settlements: group.settlements.filter(p => p.id !== modal.payment.id) }); setModal(null); setToast(t("Pago eliminado.")); }} />}
     {modal?.type === 'import' && <ConfirmDialog title={t("Tu respaldo está listo.")} message={accountId ? t('Se añadirán {shared} grupos compartidos a tu cuenta y {local} locales a este navegador, sin borrar los existentes. Los compartidos cuentan dentro del límite de 6; los locales son ilimitados. Si falla una incorporación, las anteriores se conservan.', { shared: modal.data.groups.filter(item => item._shared).length, local: modal.data.groups.filter(item => !item._shared).length }) : t('Se importarán {count} grupos. Esto reemplazará los datos actuales de este dispositivo. Descarga un respaldo primero si quieres conservarlos.', { count: modal.data.groups.length })} label={accountId ? t("Añadir a mi cuenta") : t("Importar respaldo")} onClose={() => setModal(null)} onConfirm={async () => { if(accountId) {await accountSync.restoreBackup(modal.data.groups);} else {assertSharedGroupCapacity([],modal.data.groups.filter(item => item._shared).map(item => item.id));setState(modal.data);}navigate('groups',{replace:true});setTab('expenses'); setQuery(''); setCategory('all'); setModal(null); setToast(t("Respaldo importado. Todo en su lugar.")); }} />}
-    {modal?.type === 'accountImport' && <AccountImportDialog groups={modal.groups} sharedCount={countSharedGroups(state.groups)} onClose={() => setModal(null)} onImport={async groups => {await accountSync.incorporate(groups);setModal(null);setToast(t("Grupos añadidos a tu cuenta."));}} />}
+    {modal?.type === 'accountImport' && <AccountImportDialog email={auth.account.email} groups={missingGuestGroups(modal.groups, state.groups)} sharedCount={countSharedGroups(state.groups)} onClose={closeAccountImport} onImport={importGuestGroups} />}
     {modal?.type === 'help' && <Modal title={t("Compartir, así de fácil.")} subtitle={t("Tres pasos para que las cuentas no se interpongan.")} onClose={() => setModal(null)}><div className="help-steps">{[[t("Armen el grupo"), t("Ponle nombre al plan y añade a las personas que lo comparten.")], [t("Anoten los gastos"), t("Elige quién pagó y reparte por igual o con importes exactos.")], [t("Queden a mano"), t("Splitcount calcula quién debe a quién. Registren los pagos que hagan por fuera.")]].map(([title, text]) => <div key={title}><div><h3>{t(title)}</h3><p>{t(text)}</p></div></div>)}</div><p className="info-note"><ShieldCheck size={19} />{t("Usa Compartir para activar la sincronización de un grupo e invitar por enlace. Cada persona elige su nombre para ver su saldo. Tu espacio empieza vacío: tú eliges los grupos y los gastos que añades.")}</p><button className="button primary full-width" onClick={() => setModal(null)}>{t("Vamos al plan")}<ArrowRight size={17} /></button></Modal>}
   </div>;
 }

@@ -414,23 +414,23 @@ export default {
     "Não há contas rejeitadas.",
     "Nessun account rifiutato."
   ],
-  "Añadir grupos a tu cuenta": [
-    "Add groups to your account",
-    "Ajouter des groupes à votre compte",
-    "Adicionar grupos à sua conta",
-    "Aggiungi gruppi al tuo account"
+  "¿Importar tus grupos?": [
+    "Import your groups?",
+    "Importer vos groupes ?",
+    "Importar seus grupos?",
+    "Importare i tuoi gruppi?"
   ],
-  "Elige qué datos de este dispositivo quieres guardar en línea.": [
-    "Choose which data from this device to save online.",
-    "Choisissez les données de cet appareil à enregistrer en ligne.",
-    "Escolha quais dados deste dispositivo salvar online.",
-    "Scegli quali dati di questo dispositivo salvare online."
+  "Encontramos grupos que usaste sin cuenta. Elige cuáles añadir con sus gastos y pagos.": [
+    "We found groups you used as a guest. Choose which ones to add with their expenses and payments.",
+    "Nous avons trouvé des groupes utilisés en mode invité. Choisissez ceux à ajouter avec leurs dépenses et paiements.",
+    "Encontramos grupos que você usou sem conta. Escolha quais adicionar com as despesas e os pagamentos.",
+    "Abbiamo trovato gruppi che usavi senza account. Scegli quali aggiungere con le relative spese e i pagamenti."
   ],
-  "Se conservarán las copias originales del modo invitado. Los grupos que elijas estarán disponibles al entrar con esta cuenta en otro dispositivo.": [
-    "The original guest copies will be kept. Your selected groups will be available when you sign in with this account on another device.",
-    "Les copies originales du mode invité seront conservées. Les groupes sélectionnés seront disponibles avec ce compte sur un autre appareil.",
-    "As cópias originais do modo visitante serão mantidas. Os grupos escolhidos estarão disponíveis ao entrar com esta conta em outro dispositivo.",
-    "Le copie originali ospite saranno conservate. I gruppi scelti saranno disponibili accedendo con questo account su un altro dispositivo."
+  "Solo grupos locales, sin subirlos a la cuenta.": [
+    "Local groups only. Nothing is uploaded.",
+    "Groupes locaux uniquement, sans envoi au compte.",
+    "Apenas grupos locais, sem enviá-los à conta.",
+    "Solo gruppi locali, senza caricarli sull’account."
   ],
   "Ejemplos de este dispositivo": [
     "Examples on this device",
@@ -444,17 +444,17 @@ export default {
     "Seus grupos deste dispositivo",
     "I tuoi gruppi su questo dispositivo"
   ],
-  "No hay grupos del modo invitado para añadir. Puedes crear uno desde Grupos.": [
-    "No guest groups to add. You can create one from Groups.",
-    "Aucun groupe invité à ajouter. Vous pouvez en créer un dans Groupes.",
-    "Não há grupos de visitante para adicionar. Você pode criar um em Grupos.",
-    "Nessun gruppo ospite da aggiungere. Puoi crearne uno da Gruppi."
+  "No hay grupos pendientes de importar en este navegador.": [
+    "No groups left to import in this browser.",
+    "Aucun groupe à importer dans ce navigateur.",
+    "Não há grupos a importar neste navegador.",
+    "Non ci sono gruppi da importare in questo browser."
   ],
-  "No se invita a nadie automáticamente. Si después compartes el enlace, quien lo tenga podrá ver y editar el grupo. Si falla una incorporación, las que ya terminaron se conservan; reintentar no las duplica.": [
-    "No one is invited automatically. Anyone you later share the link with can view and edit the group. If an addition fails, completed additions remain; retrying does not duplicate them.",
-    "Personne n'est invité automatiquement. Toute personne recevant ensuite le lien pourra consulter et modifier le groupe. Si un ajout échoue, les ajouts terminés restent ; réessayer ne les duplique pas.",
-    "Ninguém é convidado automaticamente. Quem receber o link depois poderá ver e editar o grupo. Se uma adição falhar, as concluídas permanecem; tentar novamente não as duplica.",
-    "Nessuno viene invitato automaticamente. Chi riceverà il link potrà vedere e modificare il gruppo. Se un'aggiunta fallisce, quelle completate restano; riprovare non le duplica."
+  "Los originales se quedan en modo invitado. Puedes importar después desde Ajustes → Cuenta.": [
+    "The originals stay in guest mode. You can import them later from Settings → Account.",
+    "Les originaux restent en mode invité. Vous pouvez les importer plus tard dans Paramètres → Compte.",
+    "Os originais ficam no modo visitante. Você pode importá-los depois em Ajustes → Conta.",
+    "Gli originali restano in modalità ospite. Puoi importarli più tardi da Impostazioni → Account."
   ],
   "Añadiendo grupos…": [
     "Adding groups…",
@@ -636,17 +636,17 @@ export default {
     "Rejeitadas",
     "Rifiutati"
   ],
-  "{used} de {limit} grupos compartidos en tu cuenta. Cada grupo local que incorpores se guardará en línea y ocupará un lugar. Puedes conservar grupos locales ilimitados sin incorporarlos.": [
-    "{used} of {limit} shared groups in your account. Each local group you add will be saved online and use a slot. Keep unlimited local groups without adding them.",
-    "{used} groupes partagés sur {limit} dans votre compte. Chaque groupe local ajouté sera enregistré en ligne et occupera une place. Les groupes locaux non ajoutés restent illimités.",
-    "{used} de {limit} grupos compartilhados na sua conta. Cada grupo local adicionado será salvo online e ocupará uma vaga. Você pode manter grupos locais ilimitados sem adicioná-los.",
-    "{used} di {limit} gruppi condivisi nel tuo account. Ogni gruppo locale aggiunto sarà salvato online e occuperà un posto. Puoi conservare gruppi locali illimitati senza aggiungerli."
+  "pago": [
+    "payment",
+    "paiement",
+    "pagamento",
+    "pagamento"
   ],
-  "{people} personas · {currency} · {expenses} gastos": [
-    "{people} people · {currency} · {expenses} expenses",
-    "{people} personnes · {currency} · {expenses} dépenses",
-    "{people} pessoas · {currency} · {expenses} despesas",
-    "{people} persone · {currency} · {expenses} spese"
+  "pagos": [
+    "payments",
+    "paiements",
+    "pagamentos",
+    "pagamenti"
   ],
   "Añadir {count} grupo": [
     "Add {count} group",

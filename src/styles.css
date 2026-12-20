@@ -111,9 +111,12 @@ h3 { font-size: 16px; font-weight: 600; line-height: 1.5; }
 .account-actions { display: flex; align-items: flex-start; flex-direction: column; gap: 8px; margin: 16px 0; }
 .account-actions .button { white-space: normal; text-align: left; }
 .account-loading { margin-bottom: 16px; color: var(--muted); }
+.account-import .modal-head p { overflow-wrap: anywhere; }
+.account-import .flow-actions .button { white-space: normal; }
 .account-import-list { display: grid; gap: 24px; }
 .account-import-list h3 { margin-bottom: 8px; }
 .account-import-choice { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px; border-radius: var(--radius-control); background: var(--raised); cursor: pointer; }
+.account-import-choice:has(input:disabled) { color: var(--muted); cursor: default; }
 .account-import-choice + .account-import-choice { margin-top: 8px; }
 .account-import-choice > span { min-width: 0; overflow-wrap: anywhere; }
 .account-import-choice strong, .account-import-choice small { display: block; }

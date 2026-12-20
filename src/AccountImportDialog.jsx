@@ -1,37 +1,80 @@
 import { useI18n } from './i18n.jsx';
 import { useState } from 'react';
-import { CloudUpload } from 'lucide-react';
+import { CloudUpload, Copy, ShieldCheck } from 'lucide-react';
 import Modal from './Modal.jsx';
-import { ACCOUNT_SHARED_GROUP_LIMIT } from './group-limits.js';
+import CustomSelect from './CustomSelect.jsx';
+import { ACCOUNT_SHARED_GROUP_LIMIT, sharedGroupLimitMessage } from './group-limits.js';
 
-export default function AccountImportDialog({ groups, onImport, onClose, sharedCount = 0 }) {
+export default function AccountImportDialog({ groups, email, onImport, onClose, sharedCount = 0 }) {
   const { t } = useI18n();
   const available = Math.max(0, ACCOUNT_SHARED_GROUP_LIMIT - sharedCount);
-  const [selected, setSelected] = useState(() => new Set(groups.filter(group => !group.isDemo).slice(0, available).map(group => group.id)));
+  const locals = groups.filter(group => !group._shared);
+  const [storage, setStorage] = useState(!available && locals.length ? 'local' : 'shared');
+  const local = storage === 'local';
+  const candidates = local ? locals : groups;
+  const limit = local ? locals.length : available;
+  const [selected, setSelected] = useState(() => new Set(candidates.filter(group => !group.isDemo).slice(0, limit).map(group => group.id)));
+  const chosen = candidates.filter(group => selected.has(group.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  function changeStorage(value) {
+    setStorage(value);
+    setError('');
+    const eligible = value === 'local' ? locals : groups;
+    const capacity = value === 'local' ? locals.length : available;
+    setSelected(new Set(eligible.filter(group => selected.has(group.id)).slice(0, capacity).map(group => group.id)));
+  }
+
+  function toggle(id, checked) {
+    const next = new Set(selected);
+    if (checked) next.add(id); else next.delete(id);
+    setSelected(next);
+  }
+
   async function submit(event) {
     event.preventDefault();
+    if (!chosen.length || chosen.length > limit || busy) return;
     setBusy(true); setError('');
-    try { await onImport(groups.filter(group => selected.has(group.id))); }
+    try { await onImport(chosen, storage); }
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
-  return <Modal title={t("Añadir grupos a tu cuenta")} subtitle={t("Elige qué datos de este dispositivo quieres guardar en línea.")} onClose={onClose} closeDisabled={busy}>
-    <form className="form-stack" onSubmit={submit}>
-      <p>{t("Se conservarán las copias originales del modo invitado. Los grupos que elijas estarán disponibles al entrar con esta cuenta en otro dispositivo.")}</p>
-      <p className="settings-note">{t('{used} de {limit} grupos compartidos en tu cuenta. Cada grupo local que incorpores se guardará en línea y ocupará un lugar. Puedes conservar grupos locales ilimitados sin incorporarlos.', { used: sharedCount, limit: ACCOUNT_SHARED_GROUP_LIMIT })}</p>
-      {groups.length ? <div className="account-import-list">{[false, true].map(demo => {
-        const items = groups.filter(group => !!group.isDemo === demo);
-        return items.length ? <section key={String(demo)}><h3>{demo ? t("Ejemplos de este dispositivo") : t("Tus grupos de este dispositivo")}</h3>{items.map(group => <label className="account-import-choice" key={group.id}><input type="checkbox" checked={selected.has(group.id)} disabled={busy} onChange={event => setSelected(previous => {
-          const next = new Set(previous);
-          if (event.target.checked) next.add(group.id); else next.delete(group.id);
-          return next;
-        })} /><span><strong>{group.name}</strong><small>{t('{people} personas · {currency} · {expenses} gastos', { people: group.members.length, currency: group.currency, expenses: group.expenses.length })}</small></span></label>)}</section> : null;
-      })}</div> : <p>{t("No hay grupos del modo invitado para añadir. Puedes crear uno desde Grupos.")}</p>}
+
+  return <Modal title={t('¿Importar tus grupos?')} subtitle={email} onClose={onClose} closeDisabled={busy} className="account-import">
+    <form className="form-stack" onSubmit={submit} aria-busy={busy}>
+      {groups.length ? <>
+        <p>{t('Encontramos grupos que usaste sin cuenta. Elige cuáles añadir con sus gastos y pagos.')}</p>
+        {!!locals.length && <label>{t('Guardar en')}<CustomSelect value={storage} disabled={busy} aria-label={t('Guardar en')} aria-describedby="import-destination" onChange={changeStorage} options={[
+          { value: 'shared', label: t('Mi cuenta · sincronizado'), disabled: !available },
+          { value: 'local', label: t('Este dispositivo') },
+        ]} /></label>}
+        <p id="import-destination" className="field-hint">{local
+          ? t('Solo grupos locales, sin subirlos a la cuenta.')
+          : available ? t('{used} de {limit} grupos sincronizados en tu cuenta.', { used: sharedCount, limit: ACCOUNT_SHARED_GROUP_LIMIT }) : t(sharedGroupLimitMessage(true))}</p>
+        <div className="account-import-list">{[false, true].map(demo => {
+          const items = candidates.filter(group => !!group.isDemo === demo);
+          if (!items.length) return null;
+          return <section key={String(demo)}>
+            <h3>{demo ? t('Ejemplos de este dispositivo') : t('Tus grupos de este dispositivo')}</h3>
+            {items.map(group => <label className="account-import-choice" key={group.id}>
+              <input type="checkbox" checked={selected.has(group.id)} disabled={busy || (!selected.has(group.id) && chosen.length >= limit)} onChange={event => toggle(group.id, event.target.checked)} />
+              <span><strong>{group.name}</strong><small>
+                {t('{count} personas', { count: group.members.length })} · {group.currency} · {group.expenses.length} {t(group.expenses.length === 1 ? 'gasto' : 'gastos')} · {group.settlements.length} {t(group.settlements.length === 1 ? 'pago' : 'pagos')}
+              </small></span>
+            </label>)}
+          </section>;
+        })}</div>
+        <p className="info-note"><ShieldCheck /><span>{t('Los originales se quedan en modo invitado. Puedes importar después desde Ajustes → Cuenta.')}</span></p>
+      </> : <p>{t('No hay grupos pendientes de importar en este navegador.')}</p>}
       {error && <p className="form-error" role="alert">{t(error)}</p>}
-      <p className="settings-note">{t("No se invita a nadie automáticamente. Si después compartes el enlace, quien lo tenga podrá ver y editar el grupo. Si falla una incorporación, las que ya terminaron se conservan; reintentar no las duplica.")}</p>
-      <div className="modal-actions"><button type="button" className="button secondary" disabled={busy} onClick={onClose}>{t("Cancelar")}</button><button type="submit" className="button primary" disabled={busy || !selected.size}><CloudUpload size={17} />{busy ? t("Añadiendo grupos…") : t(selected.size === 1 ? 'Añadir {count} grupo' : 'Añadir {count} grupos', { count: selected.size })}</button></div>
+      <div className={groups.length ? 'flow-actions' : 'modal-actions'}>
+        <button type="button" className="button secondary" disabled={busy} onClick={onClose}>{groups.length ? t('Ahora no') : t('Listo')}</button>
+        {!!groups.length && <button type="submit" className="button primary" disabled={busy || !chosen.length || chosen.length > limit}>
+          {local ? <Copy size={17} /> : <CloudUpload size={17} />}
+          {busy ? t('Añadiendo grupos…') : t(chosen.length === 1 ? 'Añadir {count} grupo' : 'Añadir {count} grupos', { count: chosen.length })}
+        </button>}
+      </div>
     </form>
   </Modal>;
 }

@@ -30,6 +30,37 @@ export function saveWorkspace(state, accountId, storage) {
   } catch { return false; }
 }
 
+export function missingGuestGroups(guestGroups, accountGroups) {
+  const ids = new Set(accountGroups.map(group => group.id));
+  // A local group gets a new ID when it goes online. Its original ID stays in sourceId.
+  const sources = new Set(accountGroups.map(group => group._account?.sourceId));
+  return guestGroups.filter(({ id }) => !ids.has(id) && !sources.has(`import:${id}`) && !sources.has(`create:${id}`));
+}
+
+const offerKey = accountId => `splitcount-guest-offer-v1:${accountId}`;
+
+function offeredIds(accountId, storage) {
+  try {
+    const ids = JSON.parse((storage ?? globalThis.localStorage).getItem(offerKey(accountId)));
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch { return new Set(); }
+}
+
+export function guestImportOffer(accountId, accountGroups, storage) {
+  const guests = loadWorkspace(null, storage).groups.filter(group => !group.isDemo);
+  const seen = offeredIds(accountId, storage);
+  return missingGuestGroups(guests, accountGroups).filter(group => !seen.has(group.id));
+}
+
+export function rememberGuestOffer(accountId, groups, storage) {
+  try {
+    const target = storage ?? globalThis.localStorage;
+    const seen = offeredIds(accountId, target);
+    for (const group of groups) seen.add(group.id);
+    target.setItem(offerKey(accountId), JSON.stringify([...seen]));
+  } catch { /* The groups are still available even if the prompt returns next time. */ }
+}
+
 export function clearAccountCache(accountId, storage) {
   try {
     const target = storage ?? globalThis.localStorage;
