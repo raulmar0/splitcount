@@ -216,7 +216,8 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .group-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 19px 0; text-align: left; overflow-wrap: anywhere; }
 .group-card + .group-card, .group-row + .group-row, .archived-groups { border-top: 1px solid var(--border); }
 .group-row { --actions-width: 160px; display: flex; align-items: center; position: relative; overflow: clip; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
-.group-row .group-card { min-width: 0; flex: 1; -webkit-touch-callout: none; }
+.group-row button { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
+.group-row .group-card { min-width: 0; flex: 1; }
 .group-row .group-card-balance { margin-left: auto; opacity: calc(1 - 2 * var(--reveal)); }
 .group-row .group-card-main { max-width: calc(100% - (var(--actions-width) + 56px) * var(--reveal)); }
 .group-row:is(.revealed, .dragging) .group-card-main > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -49,6 +49,40 @@ test('horizontal drags reveal actions only for the target row and never commit a
   assert.deepEqual(actions, [['archive', groups[1].id], ['delete', groups[1].id]]);
 });
 
+test('touch swipes survive cancelled pointer events and quick flicks without swallowing vertical scroll', async () => {
+  await act(async () => {
+    root = Renderer.create(React.createElement(HomeScreen, { groups, archived: [], onArchive() {} }));
+  });
+  const row = root.root.findAllByType('div').find(node => node.props.onPointerDown);
+  const menu = row.findByProps({ className: 'group-actions' });
+  const touch = (clientX, clientY = 100) => {
+    const point = { identifier: 2, clientX, clientY };
+    return { currentTarget: { lastElementChild: { offsetWidth: 160 } }, touches: [point], changedTouches: [point] };
+  };
+  await act(async () => {
+    row.props.onTouchStart(touch(250));
+    row.props.onPointerCancel({ pointerType: 'touch', pointerId: 2 });
+    row.props.onTouchMove(touch(170));
+  });
+  assert.equal(row.props.style['--reveal'], 0.5);
+  await act(async () => row.props.onTouchEnd(touch(140)));
+  assert.equal(menu.props.inert, false);
+  await act(async () => {
+    row.props.onTouchStart(touch(100));
+    row.props.onTouchEnd(touch(220));
+  });
+  assert.equal(menu.props.inert, true);
+  await act(async () => {
+    row.props.onTouchStart(touch(250));
+    row.props.onTouchEnd(touch(190, 200));
+    row.props.onTouchStart(touch(250));
+    row.props.onTouchMove(touch(130));
+    row.props.onTouchCancel(touch(80));
+  });
+  assert.equal(menu.props.inert, true);
+  assert.equal(row.props.style['--reveal'], 0);
+});
+
 test('only an uninterrupted hold reveals actions and consumes the following tap', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   await act(async () => {

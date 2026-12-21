@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from '../sync-server/src/service.js';
 import { browserSignInUrl } from '../src/google-auth.js';
+import site from '../pages/_worker.js';
 
 const CLIENT_ID = 'access-tests.apps.googleusercontent.com';
 const ORIGIN = 'https://raulmar0.github.io';
@@ -124,6 +125,56 @@ test('the browser verifies Google but only the initiating app can redeem the sho
   const expired = (await issue()).data;
   t.mock.method(Date, 'now', () => expired.expiresAt);
   assert.equal((await redeem(expired.code)).status, 401);
+});
+
+test('Google form POST renders a code in the same tab, redeemable only by the initiating PWA', async t => {
+  const api = service();
+  const origin = 'https://splitcount.raulmar.com';
+  globalThis.location = { href: origin };
+  t.after(() => { delete globalThis.location; });
+  const verifier = crypto.randomUUID();
+  const state = new URL(await browserSignInUrl(verifier)).hash.slice(1);
+  const csrf = crypto.randomUUID();
+  let exchanges = 0;
+  const env = {
+    ASSETS: { fetch: async () => new Response('<html><head></head><body><div id="root"></div></body></html>') },
+    SYNC: { fetch(request) {
+      exchanges++;
+      assert.equal(request.headers.get('Cookie'), null);
+      assert.equal(request.headers.get('Origin'), origin);
+      assert.equal(request.url, `${origin}/auth/pair`);
+      return handleRequest(request, api.env);
+    } },
+  };
+  const submit = (fields = {}, cookie = `other=value; g_csrf_token=${csrf}`) => site.fetch(new Request(`${origin}/auth/google`, {
+    method: 'POST', headers: { Origin: 'https://accounts.google.com', Cookie: cookie },
+    body: new URLSearchParams({ state, credential: applicantToken, g_csrf_token: csrf, ...fields }),
+  }), env);
+  for (const invalid of [await submit({}, ''), await submit({ g_csrf_token: 'different' }), await submit({ state: 'invalid' })]) {
+    assert.equal(invalid.status, 400);
+    assert.match(await invalid.text(), /Volver/);
+  }
+  assert.equal(exchanges, 0);
+  const refused = await submit({ credential: 'invalid' });
+  assert.equal(refused.status, 401);
+  assert.ok(!(await refused.text()).includes('applicant@example.test'));
+  const response = await submit();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(response.headers.get('Set-Cookie'), null);
+  const html = await response.text();
+  for (const value of [applicantToken, verifier, csrf]) assert.ok(!html.includes(value));
+  assert.match(html, /applicant@example.test/);
+  const code = html.match(/class="pair-code">(\d{6})</)?.[1];
+  assert.ok(code);
+  const redeem = proof => site.fetch(new Request(`${origin}/api/auth/session`, {
+    method: 'POST', headers: { Origin: origin, Authorization: `Pair ${proof}.${code}` },
+  }), { SYNC: { fetch: request => handleRequest(request, api.env) } });
+  assert.equal((await redeem(crypto.randomUUID())).status, 401);
+  const session = await redeem(verifier);
+  assert.equal((await session.json()).user.id, 'applicant');
+  assert.match(session.headers.get('Set-Cookie'), /HttpOnly/);
+  assert.equal((await redeem(verifier)).status, 401);
 });
 
 test('device sign-in requires Google and both browser factors, scoped to the original origin and device', async () => {

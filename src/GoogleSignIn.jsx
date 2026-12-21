@@ -64,12 +64,12 @@ function AppPairing({ auth, resume, saveInvite = resume?.saveInvite }) {
 }
 
 // This tab never adopts, replaces, or reads a Splitcount session from the browser.
-export function BrowserPairing({ challenge }) {
+export function BrowserPairing({ challenge, returned }) {
   const { t } = useI18n();
-  const [grant, setGrant] = useState(null);
+  const [grant, setGrant] = useState(returned?.grant ?? null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(returned && !grant ? 'No pudimos verificar tu cuenta con el servidor. Vuelve a intentarlo.' : '');
   const pending = useRef(null);
   const initialize = useCallback(sdk => initializeGoogle(sdk, async credential => {
     if (pending.current) return;
@@ -84,7 +84,7 @@ export function BrowserPairing({ challenge }) {
     } finally {
       if (pending.current === controller) { pending.current = null; setBusy(false); }
     }
-  }), [challenge]);
+  }, challenge), [challenge]);
   useEffect(() => {
     if (!grant) return;
     const timer = setTimeout(() => { setGrant(null); setError('Código incorrecto o vencido. Compruébalo o pide otro en el navegador.'); }, grant.expiresAt - Date.now());
@@ -96,9 +96,9 @@ export function BrowserPairing({ challenge }) {
   }
   function back() {
     pending.current?.abort();
-    // WebKit can count an initial about:blank as a previous page.
+    // Never return to the account picker or WebKit's initial about:blank.
     const canReturn = window.navigation?.canGoBack ?? document.referrer.startsWith(`${location.origin}/`);
-    if (canReturn) return history.back();
+    if (!returned && canReturn) return history.back();
     window.close();
     if (!window.closed) location.replace('./');
   }
@@ -111,11 +111,11 @@ export function BrowserPairing({ challenge }) {
       <button className="button primary" onClick={copyCode}>{copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'Copiado' : 'Copiar código')}</button>
       {error && <p role="status">{t(error)}</p>}
       <button className="text-button" onClick={() => { setError(''); setGrant(null); }}>{t('Cambiar de cuenta')}</button>
-    </> : <GoogleButton auth={{ initialize, busy, error, cancelSignIn() { pending.current?.abort(); } }} />}
+    </> : <GoogleButton challenge={challenge} auth={{ initialize, busy, error, cancelSignIn() { pending.current?.abort(); } }} />}
   </main>;
 }
 
-function GoogleButton({ auth }) {
+function GoogleButton({ auth, challenge }) {
   const { t, resolvedLanguage } = useI18n();
   const button = useRef(null);
   const [loading, setLoading] = useState(true);
@@ -135,7 +135,7 @@ function GoogleButton({ auth }) {
         if (width === lastWidth) return;
         lastWidth = width;
         button.current.replaceChildren();
-        sdk.renderButton(button.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: resolvedLanguage, shape: 'pill', width });
+        sdk.renderButton(button.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: resolvedLanguage, shape: 'pill', width, state: challenge });
       }
       render();
       if (globalThis.ResizeObserver) {
@@ -145,7 +145,7 @@ function GoogleButton({ auth }) {
       setLoading(false);
     }).catch(error => { if (!cancelled) { setLoading(false); setLoadError(error.message); } });
     return () => { cancelled = true; observer?.disconnect(); };
-  }, [auth.initialize, attempt, resolvedLanguage]);
+  }, [auth.initialize, attempt, resolvedLanguage, challenge]);
   return <>
     <div className="google-signin" hidden={!!loadError} aria-busy={loading || auth.busy}>
       <div className="google-signin-button" ref={button} hidden={loading || auth.busy} />

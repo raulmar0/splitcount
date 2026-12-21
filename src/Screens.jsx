@@ -38,9 +38,13 @@ function GroupRow({ group, open, onToggle, onArchive, onDelete, children }) {
   const [drag, setDrag] = useState(null);
   useEffect(() => () => clearTimeout(start.current?.timer), []);
   function down(event) {
-    if (!event.isPrimary || event.button !== 0) return;
+    // Safari can cancel the pointer stream mid-swipe. Track the finger through touchend instead.
+    if (event.pointerType === 'touch') return;
+    if (event.touches?.length > 1) return cancel();
+    if (!event.touches && (!event.isPrimary || event.button !== 0)) return;
+    const point = event.touches?.[0] ?? event;
     clearTimeout(start.current?.timer);
-    start.current = { x: event.clientX, y: event.clientY, id: event.pointerId, width: event.currentTarget.lastElementChild.offsetWidth };
+    start.current = { x: point.clientX, y: point.clientY, id: event.pointerId, width: event.currentTarget.lastElementChild.offsetWidth };
     moved.current = false;
     if (!open) start.current.timer = setTimeout(() => {
       moved.current = true;
@@ -49,31 +53,43 @@ function GroupRow({ group, open, onToggle, onArchive, onDelete, children }) {
     }, 500);
   }
   function move(event) {
-    if (start.current?.id !== event.pointerId) return;
-    if (!event.buttons) return end(event);
-    const dx = start.current.x - event.clientX;
+    if (!start.current || start.current.id !== event.pointerId) return;
+    if (event.touches ? event.touches.length !== 1 : !event.buttons) return cancel();
+    const point = event.touches?.[0] ?? event;
+    const dx = start.current.x - point.clientX;
     if (!moved.current) {
-      const dy = start.current.y - event.clientY;
+      const dy = start.current.y - point.clientY;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
       clearTimeout(start.current.timer);
       moved.current = true;
-      if (Math.abs(dx) <= Math.abs(dy)) { start.current = null; return; }
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (Math.abs(dx) <= Math.abs(dy)) return cancel();
+      if (!event.touches) event.currentTarget.setPointerCapture(event.pointerId);
     }
     setDrag(Math.min(1, Math.max(0, (open ? 1 : 0) + dx / start.current.width)));
   }
   function end(event) {
-    if (start.current?.id !== event.pointerId) return;
-    clearTimeout(start.current.timer);
-    const dx = start.current.x - event.clientX;
-    if (event.type === 'pointerup' && moved.current && Math.abs(dx) >= 40) onToggle(dx > 0);
+    if (!start.current || start.current.id !== event.pointerId) return;
+    const point = event.changedTouches?.[0] ?? event;
+    const dx = start.current.x - point.clientX;
+    const dy = start.current.y - point.clientY;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+      moved.current = true;
+      onToggle(dx > 0);
+    }
+    cancel();
+  }
+  function cancel(event) {
+    if (event?.pointerType === 'touch') return;
+    clearTimeout(start.current?.timer);
     setDrag(null);
     start.current = null;
   }
   const ArchiveIcon = group._archived ? ArchiveRestore : Archive;
   return <div className={`group-row${open ? ' revealed' : ''}${drag !== null ? ' dragging' : ''}`}
-    style={{ '--reveal': drag ?? (open ? 1 : 0) }} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-    onPointerLeave={end} onContextMenu={event => { if (event.nativeEvent.pointerType === 'touch') event.preventDefault(); }}
+    style={{ '--reveal': drag ?? (open ? 1 : 0) }}
+    onTouchStart={down} onTouchMove={move} onTouchEnd={end} onTouchCancel={cancel}
+    onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onPointerLeave={cancel}
+    onContextMenu={event => { if (event.nativeEvent.pointerType === 'touch') event.preventDefault(); }}
     onClickCapture={event => { if (event.detail && moved.current) event.stopPropagation(); }}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft' || event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {

@@ -2,6 +2,7 @@ import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import Renderer from 'react-test-renderer';
+import { createServer } from 'vite';
 import { browserSignInUrl, loadGoogleIdentity, SESSION_KEY, verifyGoogleCredential } from '../src/google-auth.js';
 import { browserLinks, forgetPairing, rememberPairing, signInRoute } from '../src/sign-in-flow.js';
 import useGoogleAuth from '../src/useGoogleAuth.js';
@@ -51,6 +52,33 @@ test('iOS hands off only the public challenge to Safari or Chrome, not a same-sc
   assert.equal(links.primary, 'x-safari-' + url);
   assert.equal(links.chrome, 'googlechromes:' + url.slice(6));
   assert.deepEqual(browserLinks(url, 'android'), { primary: url, target: '_blank' });
+});
+
+test('the Pages pairing button redirects in the same tab and returns the public challenge as state', async t => {
+  const server = await createServer({
+    configFile: false, appType: 'custom', server: { middlewareMode: true, ws: false },
+    optimizeDeps: { noDiscovery: true }, define: { 'import.meta.env.VITE_SYNC_API': JSON.stringify('/api') },
+  });
+  t.after(() => server.close());
+  const { BrowserPairing } = await server.ssrLoadModule('/src/GoogleSignIn.jsx');
+  const { verifier } = pairingTab();
+  globalThis.location = new URL(await browserSignInUrl(verifier));
+  const challenge = location.hash.slice(1);
+  let config, button;
+  globalThis.google = { accounts: { id: {
+    initialize(options) { config = options; },
+    renderButton(_, options) { button = options; },
+  } } };
+  globalThis.document = { createElement: () => ({}), head: { appendChild: script => script.onload() } };
+  await act(async () => {
+    roots.push(Renderer.create(React.createElement(BrowserPairing, { challenge }), {
+      createNodeMock: () => ({ parentElement: { clientWidth: 340 }, replaceChildren() {} }),
+    }));
+  });
+  assert.equal(config.ux_mode, 'redirect');
+  assert.equal(config.login_uri, 'https://splitcount.example/auth/google');
+  assert.equal(config.callback, undefined);
+  assert.equal(button.state, challenge);
 });
 
 test('a handoff captured in the original tab restores the invitation for direct sign-in, never a code', async () => {

@@ -85,7 +85,7 @@ Deploy the Worker before the frontend. Existing clients can still use the Google
 
 ## Google configuration
 
-`cloudflare.config.ts` declares `GOOGLE_CLIENT_ID` as a public text binding using `src/google-config.js` from the parent app. The OAuth client secret and downloaded credential JSON are not needed by this popup/ID-token flow. Do not deploy them as static assets or commit them. `jose` is the Worker's JWT verification dependency; install this project's dependencies before running the root test suite as well.
+`cloudflare.config.ts` declares `GOOGLE_CLIENT_ID` as a public text binding using `src/google-config.js` from the parent app. For installed-app pairing, register `https://splitcount.raulmar.com/auth/google` as an authorized redirect URI. The Pages adapter checks Google's CSRF cookie against the posted value and forwards only the ID token and challenge to `/auth/pair` on the `SYNC` binding. Neither this flow nor direct web sign-in needs the OAuth client secret or downloaded credential JSON. Do not deploy them as static assets or commit them. `jose` is the Worker's JWT verification dependency; install this project's dependencies before running the root test suite as well.
 
 The browser includes cookies only for device session creation, verification, use and revocation. Existing origin validation and preflight rules apply to `/auth/me` and the account routes; profiles and errors use `Cache-Control: no-store`. Neither Google identity tokens nor device sessions replace the invitation capability on `/groups/:uuid`. Account recovery does not add member roles or revoke existing invitation keys.
 

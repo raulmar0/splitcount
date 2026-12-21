@@ -7,7 +7,16 @@ let activeLoad;
 let loadedLanguage;
 let scriptElement;
 
-export function initializeGoogle(sdk, onCredential) {
+export function initializeGoogle(sdk, onCredential, challenge) {
+  // Only Pages can receive a form POST. A separate browser can leave this
+  // page, while a normal login must preserve the current form and workspace.
+  if (challenge && SYNC_API === '/api') {
+    sdk.initialize({
+      client_id: GOOGLE_CLIENT_ID, ux_mode: 'redirect', login_uri: `${location.origin}/auth/google`,
+      auto_select: false, use_fedcm_for_button: false, button_auto_select: false,
+    });
+    return;
+  }
   sdk.initialize({
     client_id: GOOGLE_CLIENT_ID, ux_mode: 'popup', auto_select: false,
     use_fedcm_for_button: true, button_auto_select: false,
