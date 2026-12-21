@@ -149,7 +149,7 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 }
 .topbar-groups { border-bottom: 0; }
 .home-account { display: flex; align-items: center; min-width: 0; }
-.account-status { min-width: 0; margin-right: 6px; padding: 0; line-height: 1.35; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-status { min-width: 0; margin-right: 6px; padding: 0; line-height: 1.35; font-weight: 650; letter-spacing: -.015em; text-align: right; overflow-wrap: anywhere; }
 .account-status:hover { color: var(--accent); }
 .session-check { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: 100dvh; padding: 24px; text-align: center; }
 .session-check p { max-width: 32ch; color: var(--muted); }

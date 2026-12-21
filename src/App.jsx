@@ -316,11 +316,12 @@ function Workspace({ auth, pwa, saveIntent }) {
   const openSettings = () => showSettings(null);
   const openAccount = () => showSettings('account');
   const openSignIn = () => setModal({ type: 'signIn', saveInvite: !!saveIntent.current });
-  const accountName = user?.name || user?.email;
+  const accountName = user?.name?.trim() || user?.email;
   const accountLabel = useMemo(() => {
     if (!accountName) return;
-    const cutoff = [...new Intl.Segmenter().segment(accountName)][13];
-    return cutoff ? `${accountName.slice(0, cutoff.index)}...` : accountName;
+    const shortName = accountName.split(/\s+/, 2).join(' ');
+    const cutoff = [...new Intl.Segmenter().segment(shortName)][25];
+    return cutoff ? `${shortName.slice(0, cutoff.index).trimEnd()}...` : shortName;
   }, [accountName]);
   const accountStatus = <button className="account-status" onClick={user ? openAccount : openSignIn} aria-label={accountName}
     title={user ? t('Ajustes') : t('Iniciar sesión con Google')} aria-haspopup={user ? undefined : 'dialog'}>
