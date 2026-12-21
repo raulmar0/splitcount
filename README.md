@@ -113,7 +113,7 @@ Las invitaciones con vista previa usan `https://splitcount.raulmar.com/?i=…#gr
 
 ## Recuperar datos al cambiar de dominio
 
-El almacenamiento del navegador pertenece al origen: los grupos locales de `raulmar0.github.io` no aparecen automáticamente en `splitcount.raulmar.com`. En el mismo navegador y perfil donde los usabas, abre **Ajustes → Tu dirección anterior → Recuperar grupos anteriores**. La página de [recuperación](https://raulmar0.github.io/splitcount-recovery/) lee la copia anterior sólo en ese navegador, muestra sus grupos y permite descargar un respaldo por espacio. Luego vuelve al dominio nuevo e impórtalo desde **Ajustes → Tus datos**. No borra datos del origen anterior ni los envía por red. Los respaldos con enlaces privados deben guardarse como copias privadas.
+Los grupos locales de `raulmar0.github.io` no aparecen automáticamente en `splitcount.raulmar.com`. Abre la [página de recuperación](https://raulmar0.github.io/splitcount-recovery/) en el mismo navegador y perfil donde los usabas. Descarga un respaldo por espacio e impórtalo en el dominio nuevo desde **Ajustes → Tus datos → Importar respaldo**. La página no borra datos del origen anterior ni los envía por red. Guarda los respaldos con enlaces privados en un lugar seguro.
 
 Los grupos sincronizados se recuperan al entrar con la misma cuenta de Google; el puente exporta únicamente los grupos locales de las cachés de cuenta. La preferencia de tema se elige de nuevo en Ajustes. El código autónomo del puente está en `legacy-recovery/index.html` y se publica en el repositorio `raulmar0/splitcount-recovery`, que mantiene el origen anterior sin interferir con la redirección de la app.
 

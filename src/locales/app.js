@@ -1145,30 +1145,6 @@ export default {
     "Grupos compartilhados sincronizam online. Os locais ficam aqui. O backup inclui links privados: guarde-o em um lugar seguro.",
     "I gruppi condivisi si sincronizzano online. Quelli locali sono salvati qui. Il backup include link privati: conservalo in un luogo sicuro."
   ],
-  "Tu dirección anterior": [
-    "Your previous address",
-    "Votre ancienne adresse",
-    "Seu endereço anterior",
-    "Il tuo indirizzo precedente"
-  ],
-  "Si usabas Splitcount en github.io, recupera los grupos guardados en ese navegador. Los grupos sincronizados vuelven al entrar con Google.": [
-    "If you used Splitcount on github.io, recover the groups saved in that browser. Synced groups return when you sign in with Google.",
-    "Si vous utilisiez Splitcount sur github.io, récupérez les groupes enregistrés dans ce navigateur. Les groupes synchronisés reviennent à la connexion Google.",
-    "Se usava Splitcount no github.io, recupere os grupos salvos naquele navegador. Os grupos sincronizados voltam ao entrar com o Google.",
-    "Se usavi Splitcount su github.io, recupera i gruppi salvati in quel browser. I gruppi sincronizzati tornano accedendo con Google."
-  ],
-  "Recuperar grupos anteriores": [
-    "Recover previous groups",
-    "Récupérer les anciens groupes",
-    "Recuperar grupos anteriores",
-    "Recupera gruppi precedenti"
-  ],
-  "Descarga una copia y luego impórtala aquí": [
-    "Download a copy, then import it here",
-    "Téléchargez une copie, puis importez-la ici",
-    "Baixe uma cópia e importe-a aqui",
-    "Scarica una copia e importala qui"
-  ],
   "Acerca de Splitcount": [
     "About Splitcount",
     "À propos de Splitcount",

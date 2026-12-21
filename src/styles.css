@@ -323,9 +323,12 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .settings-toggle > span { margin-right: auto; }
 .settings-toggle > small { max-width: 48%; color: var(--muted); font-size: 14px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .settings-toggle > svg:first-child { color: var(--accent); }
-.settings-toggle > svg:last-child { color: var(--faint); transition: transform 150ms ease; }
+.settings-toggle > svg:last-child { color: var(--faint); transition: transform 240ms ease; }
 .settings-toggle[aria-expanded='true'] > svg:last-child { transform: rotate(180deg); }
 .settings-toggle:hover, .settings-toggle[aria-expanded='true'] { color: var(--accent); }
+.settings-panel { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms ease; }
+.settings-panel[inert] { grid-template-rows: 0fr; }
+.settings-panel > div { min-height: 0; min-width: 0; overflow-y: clip; }
 .settings-content { padding: 4px 0 20px; }
 .settings-content > .settings-note:first-child { margin: 0 0 12px; }
 .settings-content > .text-button { display: flex; }
@@ -578,6 +581,25 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
 .compact-dialog .modal-head h2 { font-size: 19px; font-weight: 750; }
 .compact-dialog .modal-head p { overflow-wrap: anywhere; }
 .compact-dialog .form-error { margin: 12px 0; }
+.modal.keyboard-dialog {
+  --visible-height: 100dvh;
+  --spacing: clamp(6px, (var(--visible-height) - 180px) / 4, 20px);
+  top: var(--visible-center, 50%);
+  bottom: auto;
+  margin-block: 0;
+  translate: 0 -50%;
+  max-height: calc(var(--visible-height) - 16px);
+  padding-block: var(--spacing);
+  scroll-padding: 8px;
+}
+.keyboard-dialog .modal-head { margin-bottom: var(--spacing); }
+.keyboard-dialog .form-stack { gap: var(--spacing); }
+@media (min-width: 520px) and (max-height: 500px) {
+  .modal.keyboard-dialog { max-width: 560px; }
+  .keyboard-dialog > .form-stack { flex-direction: row; align-items: flex-end; }
+  .keyboard-dialog > .form-stack > label { flex: 1; min-width: 0; }
+  .keyboard-dialog > .form-stack > .button { min-height: 48px; }
+}
 
 /* Match the app handoff to Google's native control, capped at 400px by GIS. */
 .sign-in-dialog .modal-head { align-items: center; margin-top: -6px; }

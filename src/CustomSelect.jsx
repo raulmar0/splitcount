@@ -87,7 +87,7 @@ export default function CustomSelect({ value, onChange, options, id, disabled = 
         aria-selected={option.value === value} aria-disabled={option.disabled || undefined}
         className={`custom-select-option ${index === control.activeIndex ? 'highlighted' : ''}`}
         onPointerMove={event => { if (event.pointerType !== 'touch') control.highlight(index); }}
-        onPointerDown={event => event.preventDefault()}
+        onMouseDown={event => event.preventDefault()}
         onClick={event => { event.preventDefault(); event.stopPropagation(); control.choose(index); trigger.current?.focus(); }}
       ><span>{option.label}</span>{option.value === value && <Check size={17} aria-hidden="true" />}</span>)}
     </span>}

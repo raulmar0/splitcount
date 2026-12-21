@@ -65,7 +65,7 @@ Integration review on 2026-10-27 covered browser widths of 320, 360, 390, 768 an
 
 Group creation defaults to **Mi cuenta · sincronizado** for approved accounts, with **Este dispositivo** as an explicit alternative. New guests see an honest empty state. Creating a group or adding people offers **Guardar sin invitar** and **Crear/Guardar e invitar**. Invitations select the recipient before the channel (WhatsApp, SMS or email), with a preview and the existing shared-link permission visible. Mobbin Splitwise flows informed this sequence; no reference screenshots ship in the app.
 
-Settings includes **Tu dirección anterior → Recuperar grupos anteriores** for the custom-domain transition. The separate recovery page uses the same neutral surfaces and mint action, lists only actual stored workspaces, and exports private backups after an explicit click. It never inserts examples or sends storage contents over the network.
+The separate recovery page uses the same neutral surfaces and mint action, lists only actual stored workspaces, and exports private backups after an explicit click. It never inserts examples or sends storage contents over the network.
 
 ## Interface refinements, 2026-10-28
 

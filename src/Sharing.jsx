@@ -99,11 +99,13 @@ export function PasteInviteDialog({ onOpen, onClose }) {
     if (!capability) return setInvalid(true);
     onOpen(capability);
   }
-  return <Modal className="compact-dialog" title={t('Abrir enlace de grupo')} onClose={onClose}>
+  return <Modal className="compact-dialog" fitKeyboard title={t('Abrir enlace de grupo')} onClose={onClose}>
     <form className="form-stack" onSubmit={submit}>
-      <label>{t('Enlace de invitación')}<input type="url" placeholder="https://splitcount.raulmar.com/…" autoComplete="off" spellCheck={false}
-        value={link} onChange={event => { setLink(event.target.value.trim()); setInvalid(false); }} required aria-invalid={invalid} /></label>
-      {invalid && <p className="form-error" role="alert">{t('El enlace del grupo no es válido. Pide que te lo compartan de nuevo.')}</p>}
+      <label>
+        {invalid ? <span role="alert" className="negative">{t('El enlace del grupo no es válido.')}</span> : t('Enlace de invitación')}
+        <input type="url" aria-label={t('Enlace de invitación')} placeholder="https://splitcount.raulmar.com/…" autoComplete="off" spellCheck={false}
+          value={link} onChange={event => { setLink(event.target.value.trim()); setInvalid(false); }} required aria-invalid={invalid} />
+      </label>
       <button className="button primary" disabled={!link}>{t('Abrir grupo')}<ArrowRight size={18} /></button>
     </form>
   </Modal>;

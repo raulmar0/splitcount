@@ -52,7 +52,7 @@ Success means a person can enter an expense from their phone, share its group, i
 
 ## Moving to the custom domain
 
-Account groups recover through Google. Browser-local work stays in its previous origin. Settings links to a separate static recovery page on `raulmar0.github.io/splitcount-recovery/`, which previews prior guest groups and local-only account groups, then exports one private JSON backup per workspace on explicit click. It never sends these copies over the network or deletes the old storage. People import that backup using the existing flow on the new domain.
+Account groups recover through Google. Browser-local work stays in its previous origin. A separate static recovery page at `raulmar0.github.io/splitcount-recovery/` previews prior guest groups and local-only account groups, then exports one private JSON backup per workspace on explicit click. It never sends these copies over the network or deletes the old storage. People import that backup using the existing flow on the new domain.
 
 ## Language preference
 

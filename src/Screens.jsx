@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CircleUserRound, Coins, Database, Download, FileJson, HelpCircle, History, House, Info, Languages, Link2, Moon, Pizza, Plane, Plus, RefreshCw, ShieldCheck, Sun, SunMoon, Trash2, Upload, Users, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CircleUserRound, Coins, Database, Download, FileJson, HelpCircle, House, Info, Languages, Link2, Moon, Pizza, Plane, Plus, RefreshCw, ShieldCheck, Sun, SunMoon, Trash2, Upload, Users, X } from 'lucide-react';
 import { calculateBalances } from './domain.js';
 import { groupMoney, parseRate } from './currency.js';
 import { selfMemberId } from './groups.js';
@@ -176,14 +176,27 @@ function CurrencySetting({ preference, onCurrency, groups }) {
 function SettingsSection({ id, title, icon: Icon, value, section, onSection, children }) {
   const open = section === id;
   const panel = useRef(null);
-  useEffect(() => {
-    if (open) panel.current?.scrollIntoView({ block: 'nearest' });
+  const [mounted, setMounted] = useState(open);
+  useLayoutEffect(() => {
+    if (open) setMounted(true);
+    const node = panel.current;
+    const transitions = node.getAnimations();
+    let cancelled = false;
+    // Unmount inactive forms only after the closing transition, even if reversed mid-flight.
+    Promise.allSettled(transitions.map(transition => transition.finished)).then(() => {
+      if (cancelled) return;
+      if (open) node.parentElement.scrollIntoView({ block: 'nearest', behavior: transitions.length ? 'smooth' : 'auto' });
+      else setMounted(false);
+    });
+    return () => { cancelled = true; };
   }, [open]);
-  return <section className="settings-section" ref={panel}>
+  return <section className="settings-section">
     <h2><button className="settings-toggle" aria-expanded={open} aria-controls={`settings-${id}-panel`} onClick={() => onSection(open ? null : id)}>
       <Icon size={20} /><span>{title}</span>{value && <small>{value}</small>}<ChevronDown size={17} />
     </button></h2>
-    <div id={`settings-${id}-panel`} className="settings-content" hidden={!open}>{open && children}</div>
+    <div id={`settings-${id}-panel`} ref={panel} className="settings-panel" inert={!open}>
+      <div>{(open || mounted) && <div className="settings-content">{children}</div>}</div>
+    </div>
   </section>;
 }
 
@@ -215,10 +228,6 @@ export function SettingsScreen({ section, onSection, theme, onTheme, preference,
       <button className="settings-action" onClick={onExport}><FileJson size={20} /><span><strong>{t("Descargar respaldo")}</strong><small>{t("Grupos, gastos y pagos en JSON")}</small></span><Download size={18} /></button>
       <button className="settings-action" onClick={onImport}><Upload size={20} /><span><strong>{t("Importar respaldo")}</strong><small>{t("Recuperar datos en este dispositivo")}</small></span><ArrowRight size={18} /></button>
       <p className="settings-note">{t("Los grupos compartidos se sincronizan en línea. Los locales se guardan aquí. El respaldo incluye los enlaces privados: consérvalo en un lugar seguro.")}</p>
-    </SettingsSection>
-    <SettingsSection {...menu} id="recovery" icon={History} title={t('Tu dirección anterior')}>
-      <p className="settings-note">{t("Si usabas Splitcount en github.io, recupera los grupos guardados en ese navegador. Los grupos sincronizados vuelven al entrar con Google.")}</p>
-      <a className="settings-action" href="https://raulmar0.github.io/splitcount-recovery/" target="_blank" rel="noopener noreferrer"><Download size={20} /><span><strong>{t("Recuperar grupos anteriores")}</strong><small>{t("Descarga una copia y luego impórtala aquí")}</small></span><ArrowRight size={18} /></a>
     </SettingsSection>
     <SettingsSection {...menu} id="about" icon={Info} title={t('Acerca de Splitcount')} value={VERSION}>
       {pwa.instalar && <button className="settings-action" onClick={pwa.instalar} disabled={pwa.instalando}><Download size={20} /><strong>{t(pwa.aviso.titulo)}</strong></button>}
