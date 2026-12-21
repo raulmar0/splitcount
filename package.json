@@ -1,11 +1,12 @@
 {
   "name": "splitcount",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "build:pages": "VITE_SYNC_API=/api vite build && cp pages/_worker.js dist/",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.js"
   },

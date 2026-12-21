@@ -472,10 +472,15 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
 .share-intro { color: var(--muted); font-size: 14px; line-height: 1.7; }
 .share-form, .share-identity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .share-form .button { min-height: 48px; border-radius: 10px; white-space: normal; }
-.invitation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 6px 12px; margin-bottom: 12px; border-radius: 12px; background: var(--surface); }
-.add-invitation { display: flex; flex: 1 0 170px; align-items: center; gap: 9px; min-height: 48px; color: var(--accent); text-align: left; font-weight: 650; }
+.open-invite { margin-block: 12px; color: var(--accent); }
+.invitation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 8px 14px; margin-bottom: 12px; border-radius: 12px; background: var(--surface); }
+.add-invitation { display: flex; flex: 1 1 175px; min-width: 0; align-items: center; gap: 9px; min-height: 48px; color: var(--accent); text-align: left; font-weight: 650; }
+.add-invitation svg { flex-shrink: 0; }
 .add-invitation small { display: block; color: var(--muted); overflow-wrap: anywhere; font-weight: 450; font-size: 12px; }
-.invitation-bar .text-button { max-width: 110px; font-size: 13px; white-space: normal; }
+.invitation-bar .text-button { max-width: 100px; color: var(--muted); font-size: 13px; white-space: normal; }
+@media (max-width: 350px) {
+  .invitation-bar .text-button { max-width: none; margin-left: 28px; }
+}
 .invitation-bar .form-error { width: 100%; }
 .invite-form-actions .button { flex: 1 1 auto; white-space: normal; }
 .identity-choice { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--control); border-radius: var(--radius-control); color: var(--muted); }
@@ -579,6 +584,14 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
 .google-signin-button iframe { display: block; color-scheme: normal; }
 .google-signin > .google-signin-status { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-control); background: var(--raised); color: var(--muted); font-size: 14px; }
 .google-signin-status > svg { animation: control-spin 1s linear infinite; }
+.pairing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; color: var(--muted); }
+.pairing .button { text-decoration: none; white-space: normal; }
+.pairing .form-stack { gap: 10px; }
+.pairing small { font-size: 13px; }
+.pairing .text-button { color: var(--accent); margin-top: -10px; }
+.pairing + .text-button { color: var(--muted); }
+.browser-pairing { width: min(100%, 430px); margin-inline: auto; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.pair-code { padding: 12px 22px; border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: .14em; user-select: all; }
 
 /* Motion marks an action: sheets open, optional fields appear, and changes
    to the split stay connected to the person and amount they affect. */

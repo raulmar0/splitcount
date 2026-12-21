@@ -60,7 +60,7 @@ export async function hashToken(token) {
   return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
 }
 
-function sameHash(left, right) {
+export function sameHash(left, right) {
   if (typeof left !== 'string' || !HASH.test(left) || typeof right !== 'string' || !HASH.test(right)) return false;
   let difference = 0;
   for (let index = 0; index < 64; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
@@ -134,12 +134,13 @@ export class GroupStore {
     const record = await this.storage.get('record');
     if (!record) throw new HttpError(404, 'not_found', 'No se encontró este grupo.');
     if (!sameHash(record.tokenHash, await hashToken(token))) throw new HttpError(401, 'unauthorized', 'El enlace compartido no es válido.');
-    if (request.method === 'POST' && path.endsWith('/preview')) {
+    if (path.endsWith('/preview')) {
+      const existing = await this.storage.get('preview');
+      if (request.method === 'GET') return json({ key: existing?.key ?? null });
       const payload = await readJson(request);
       if (payload?.revision !== record.revision) throw new HttpError(409, 'stale_preview', 'El grupo ha cambiado.');
       const image = decodeCard(payload.image);
       if (!image) throw new HttpError(400, 'invalid_preview', 'La imagen no es válida.');
-      const existing = await this.storage.get('preview');
       if (existing) return json({ key: existing.key });
       const key = crypto.randomUUID();
       const { name, members } = record.group;
@@ -217,6 +218,24 @@ async function authenticate(request, env) {
   return authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
 }
 
+async function pairing(env, payload) {
+  const result = await accessRegistry(env).fetch(new Request('https://internal/pair', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }));
+  if (result.status === 401) throw sessionExpired();
+  if (!result.ok) throw new HttpError(503, 'access_unavailable', 'No pudimos comprobar tu sesión. Revisa tu conexión.');
+  return result.json();
+}
+
+async function sessionIdentity(request, env, origin) {
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!authorization.startsWith('Pair ')) return authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
+  const proof = /^Pair ([0-9a-f-]{36})\.(\d{6})$/.exec(authorization);
+  if (!proof || !SESSION_ID.test(proof[1])) throw sessionExpired();
+  const challenge = await hashToken(proof[1]);
+  return pairing(env, { origin, challenge, codeHash: await hashToken(`${challenge}:${proof[2]}`) });
+}
+
 function withoutCredentials(request) {
   const forwarded = new Request(request);
   forwarded.headers.delete('Authorization');
@@ -231,9 +250,19 @@ export async function handleRequest(request, env) {
     if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), origin);
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && path === '/health') return withCors(json({ service: 'entre-sync', version: VERSION }), origin);
+    if (path === '/auth/pair' && request.method === 'POST') {
+      if (!origin) throw new HttpError(403, 'origin_forbidden', 'Este origen no está permitido.');
+      const challenge = (await readJson(request, 256))?.challenge;
+      if (typeof challenge !== 'string' || !HASH.test(challenge)) throw sessionExpired();
+      const google = await authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+      const expiresAt = Math.min(google.expiresAt, Date.now() + 5 * 60000);
+      await pairing(env, { origin, challenge, codeHash: await hashToken(`${challenge}:${code}`), user: google.user, expiresAt });
+      return withCors(json({ code, expiresAt, email: google.user.email }), origin);
+    }
     if (path === '/auth/session' && request.method === 'POST') {
       if (!origin) throw new HttpError(403, 'origin_forbidden', 'Este origen no está permitido.');
-      const google = await authenticateGoogleRequest(request, env.GOOGLE_CLIENT_ID);
+      const google = await sessionIdentity(request, env, origin);
       const sessionId = crypto.randomUUID();
       const value = `${encodeURIComponent(google.user.id)}:${randomToken()}`;
       const access = await accountAccess(google.user, env, await hashToken(`${origin}:${sessionId}:${value}`));
@@ -285,7 +314,7 @@ export async function handleRequest(request, env) {
       return withCors(await stub.fetch(withoutCredentials(request)), origin);
     }
     const match = GROUP_PATH.exec(path);
-    if (match && (match[2] ? request.method === 'POST' : ['GET', 'PATCH'].includes(request.method))) {
+    if (match && (request.method === 'GET' || request.method === (match[2] ? 'POST' : 'PATCH'))) {
       tokenFromRequest(request); // Reject malformed authorization before allocating an object.
       const stub = env.GROUPS.get(env.GROUPS.idFromName(match[1]));
       const forwarded = new Request(request);

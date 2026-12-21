@@ -1,6 +1,6 @@
 # Entre shared groups
 
-This Cloudflare Worker keeps one SQLite-backed Durable Object per group and one private directory per Google account. The React app remains static on GitHub Pages. Google authentication recovers account references; possession of a group's secret link still permits reading and editing it. There is no stored Google token, duplicated account ledger, or public group directory.
+This Cloudflare Worker keeps one SQLite-backed Durable Object per group and one private directory per Google account. Both the static site and the Cloudflare Pages adapter use the same Worker. Google authentication recovers account references; possession of a group's secret link still permits reading and editing it. There is no stored Google token, duplicated account ledger, or public group directory.
 
 ## Local development
 
@@ -45,6 +45,7 @@ Responses use `Cache-Control: no-store` and JSON, except the HTML/JPEG invitatio
 - `POST /groups`, JSON `{ "group": group }`: creates a new UUID identity and returns HTTP 201 `{ "group": canonicalGroup, "revision": 1, "token": secret }`. Local group IDs are replaced. The random secret is 32 bytes encoded as 43 base64url characters. Only its SHA-256 hash is persisted.
 - `GET /groups/:uuid`, `Authorization: Bearer <secret>`: returns `{ "group": group, "revision": number }`.
 - `PATCH /groups/:uuid`, same authorization, JSON `{ "changes": [...] }`: atomically validates, merges and persists changes; returns `{ "group": group, "revision": number }`. Each accepted patch increments the revision, including safe retries.
+- `GET /groups/:uuid/preview`, same authorization: returns `{ key }`, with a null key if the browser needs to render and upload the JPEG. Repeated shares reuse the existing key.
 - `POST /groups/:uuid/preview`, same authorization, JSON `{ revision, image }`: accepts a browser-rendered 1200×630 JPEG in base64 within the existing 256 KiB request limit. Returns `{ key }` or `409 stale_preview` for an outdated revision. Each ledger keeps one card outside the financial record. A change to the group name or member names retires it without changing existing edit permissions.
 - `GET` or `HEAD /i/:uuid/:key` and `/i/:uuid/:key.jpg`: the random preview key grants access only to the card and its name metadata. The HTML forwards the original fragment to the app in the browser. Retired pages still forward invitations but show generic metadata; retired images return 404.
 
@@ -75,9 +76,10 @@ The client requests a bounded directory and fetches its ledgers with at most fou
 
 ## Device sessions
 
-Deploy the Worker before the frontend. Existing clients can still use the Google bearer flow. No new binding, secret or migration is required.
+Deploy the Worker before the frontend. Existing clients can still use the Google bearer flow. The Worker needs no new binding, secret or migration. The optional Cloudflare Pages frontend needs a `SYNC` service binding to this Worker.
 
-- `POST /auth/session` requires a valid Google ID token and an allowed browser origin. It returns the verified profile with the original Google expiry and a random `sessionId` selector, and sets a separate `__Host-` cookie (`Secure; HttpOnly; SameSite=None; Partitioned; Path=/`). The API and GitHub Pages site are cross-site. The client checks that the browser accepted the cookie before remembering the selector in `splitcount-session-v1`.
+- `POST /auth/pair` accepts a Google ID token and `{ challenge }` from the browser, returning a six-digit code, expiry and email without issuing a browser session. The installed app keeps a random verifier in its own tab, sending only its SHA-256 challenge in the sign-in link. `AccessRegistry` binds each code to that challenge, origin and verified profile for at most five minutes. Five failed attempts or one successful exchange retire the code. A fresh code replaces the previous one for that account or challenge.
+- `POST /auth/session` requires an allowed origin and either a valid Google ID token or `Authorization: Pair <verifier>.<code>`. It returns the verified profile with the assertion expiry and a random `sessionId` selector, and sets a separate `__Host-` cookie (`Secure; HttpOnly; SameSite=None; Partitioned; Path=/`). The Pages adapter keeps the API on the same origin. The client checks that the browser accepted the cookie before remembering the selector in `splitcount-session-v1`.
 - `GET /auth/me`, `/account/groups` and `/admin/*` accept `Authorization: Session <sessionId>` with the corresponding cookie and original allowed origin. `AccessRegistry` checks the hash of the origin, selector and cookie, the absolute 30-day expiry and current approval. It retains at most ten device records per Google subject. Only a fresh Google assertion can create a new session. A failed network check does not invalidate the selector.
 - `DELETE /auth/session` revokes just that device session and expires its cookie. The browser also discards the selector immediately, even offline. If the request cannot reach the server, the server record remains until expiry or eviction.
 

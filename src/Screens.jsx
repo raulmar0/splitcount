@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CircleUserRound, Coins, Database, Download, FileJson, HelpCircle, History, House, Info, Languages, Moon, Pizza, Plane, Plus, RefreshCw, ShieldCheck, Sun, SunMoon, Trash2, Upload, Users, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CircleUserRound, Coins, Database, Download, FileJson, HelpCircle, History, House, Info, Languages, Link2, Moon, Pizza, Plane, Plus, RefreshCw, ShieldCheck, Sun, SunMoon, Trash2, Upload, Users, X } from 'lucide-react';
 import { calculateBalances } from './domain.js';
 import { groupMoney, parseRate } from './currency.js';
 import { selfMemberId } from './groups.js';
 import { Balance, balanceLabel } from './Ledger.jsx';
 import GoogleAccount from './GoogleAccount.jsx';
-import AdminDashboard from './AdminDashboard.jsx';
 import { VERSION } from './version.js';
 import CustomSelect from './CustomSelect.jsx';
 import { useI18n } from './i18n.jsx';
 import { translate as t } from './i18n.js';
+
+const AdminDashboard = lazy(() => import('./AdminDashboard.jsx'));
 
 export function PwaBanner({ pwa, showInstall }) {
   const [steps, setSteps] = useState(false);
@@ -110,7 +111,7 @@ export function GroupList({ groups, preference, onOpen, onArchive, onDelete, rev
   })}</div>;
 }
 
-export function HomeScreen({ groups, archived, preference, onOpen, onCreate, onAdd, onArchive, onDelete }) {
+export function HomeScreen({ groups, archived, preference, onOpen, onCreate, onAdd, onArchive, onDelete, onPaste }) {
   const [revealed, setRevealed] = useState(null);
   const list = { preference, onOpen: item => onOpen(item.id), onArchive, onDelete, revealed, setRevealed };
   return <section className="mobile-home"><div className="home-heading"><h1>{t('Tus grupos')}</h1>
@@ -122,6 +123,7 @@ export function HomeScreen({ groups, archived, preference, onOpen, onCreate, onA
       </details>}
       {!!groups.length && <footer className="action-bar"><button className="button primary" onClick={onAdd}><Plus size={20} />{t('Añadir gasto')}</button></footer>}
     </> : <div className="home-empty"><Users size={32} /><h2>{t("Un grupo para cada plan")}</h2><p>{t("Añade a quienes participan y registra el primer gasto.")}</p><button className="button primary" onClick={onCreate}><Plus size={18} />{t("Crear grupo")}</button></div>}
+    <button className="text-button open-invite" onClick={onPaste}><Link2 size={18} />{t('Abrir enlace de grupo')}</button>
   </section>;
 }
 
@@ -178,7 +180,7 @@ export function SettingsScreen({ section, onSection, theme, onTheme, preference,
       <GoogleAccount auth={auth} theme={theme} accountSync={accountSync} count={groups.length} sharedCount={sharedCount} onAddLocal={onAddLocal} />
     </SettingsSection>
     {auth.session && auth.access?.isAdmin && <SettingsSection {...menu} id="admin" icon={ShieldCheck} title={t('Administración')}>
-      <AdminDashboard auth={auth} />
+      <Suspense fallback={<p role="status">{t('Consultando…')}</p>}><AdminDashboard auth={auth} /></Suspense>
     </SettingsSection>}
     <SettingsSection {...menu} id="currency" icon={Coins} title={t('Moneda')} value={preference.currency}>
       <CurrencySetting preference={preference} onCurrency={onCurrency} groups={groups} />

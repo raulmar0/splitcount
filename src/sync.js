@@ -48,6 +48,21 @@ export function buildInviteLink(capability, base = 'https://splitcount.raulmar.c
   return url.href;
 }
 
+export async function publishInvite(capability, renderImage, options = {}) {
+  const url = new URL(buildInviteLink(capability));
+  const { id, token, revision } = capability;
+  const path = `/groups/${id}/preview`;
+  let { key } = await request(path, { ...options, token });
+  if (key === null) {
+    const image = await renderImage();
+    options.signal?.throwIfAborted();
+    ({ key } = await request(path, { ...options, method: 'POST', token, body: { revision, image }, timeout: 25000 }));
+  }
+  if (!ID.test(key)) throw new SyncError('El enlace del grupo no es válido.');
+  url.searchParams.set('i', `${id}.${key}`);
+  return url.href;
+}
+
 function validEnvelope(envelope, id) {
   return !!envelope && envelope.group?.id === id && Number.isSafeInteger(envelope.revision) && envelope.revision >= 1
     && validateState({ version: 1, activeGroupId: id, groups: [envelope.group] });
@@ -66,15 +81,16 @@ export function attachRemoteGroup(local, envelope, capability) {
   };
 }
 
-async function request(path, { method = 'GET', body, token, fetcher = globalThis.fetch, base = SYNC_API, signal } = {}) {
+async function request(path, { method = 'GET', body, token, fetcher = globalThis.fetch, base = SYNC_API, signal, timeout = 12000 } = {}) {
   let res;
   try {
     res = await fetcher(`${base.replace(/\/$/, '')}${path}`, {
       method,
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
       cache: 'no-store',
+      redirect: 'error',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
     });

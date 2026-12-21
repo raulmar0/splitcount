@@ -1,9 +1,120 @@
 import { useI18n } from './i18n.jsx';
-import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { loadGoogleIdentity } from './google-auth.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, Copy, LoaderCircle } from 'lucide-react';
+import { browserSignInUrl, initializeGoogle, loadGoogleIdentity, requestPairCode } from './google-auth.js';
+import { instaladaAhora } from './pwa.js';
+import { SESSION_ID } from './session.js';
+
+// Mobile browsers may discard the app tab while the account chooser is open.
+// Only the initiating tab keeps its nonce, never the code or Google credential.
+const PAIR_KEY = 'splitcount-pair-v1';
+function pendingPairing() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PAIR_KEY));
+    if (saved?.until > Date.now() && SESSION_ID.test(saved.verifier)) return saved.verifier;
+  } catch { /* Private browsing can block storage. */ }
+  return null;
+}
 
 export default function GoogleSignIn({ auth, theme }) {
+  const { t } = useI18n();
+  const [external, setExternal] = useState(instaladaAhora);
+  if (!external) return <GoogleButton auth={auth} theme={theme} />;
+  return <>
+    <AppPairing auth={auth} />
+    <button className="text-button" disabled={auth.busy} onClick={() => setExternal(false)}>{t('Usar Google aquí')}</button>
+  </>;
+}
+
+function AppPairing({ auth }) {
+  const { t } = useI18n();
+  const [resumed] = useState(pendingPairing);
+  const [verifier] = useState(() => resumed || crypto.randomUUID());
+  const [url, setUrl] = useState('');
+  const [opened, setOpened] = useState(!!resumed);
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [code, setCode] = useState('');
+  useEffect(() => {
+    void browserSignInUrl(verifier).then(setUrl);
+    return () => {
+      try { sessionStorage.removeItem(PAIR_KEY); } catch { /* Memory only. */ }
+    };
+  }, [verifier]);
+  function start() {
+    setOpened(true);
+    try { sessionStorage.setItem(PAIR_KEY, JSON.stringify({ verifier, until: Date.now() + 10 * 60000 })); }
+    catch { /* The current tab can still complete the exchange. */ }
+  }
+  async function copy() {
+    start();
+    try { await navigator.clipboard.writeText(url); setCopied(true); }
+    catch { setManual(true); }
+  }
+  return <div className="pairing">
+    <p>{t('Elige tu cuenta de Google en el navegador y vuelve aquí con el código.')}</p>
+    {url && <a className="button primary" href={url} target="_blank" rel="external noopener noreferrer" onClick={start}>
+      {t('Abrir navegador')}<ArrowUpRight size={18} />
+    </a>}
+    {opened && <form className="form-stack" onSubmit={event => { event.preventDefault(); void auth.pair(verifier, code); }}>
+      <label>{t('Código de 6 dígitos')}<input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required disabled={auth.busy} /></label>
+      {auth.error && <p className="form-error" role="alert">{t(auth.error)}</p>}
+      <button className="button secondary" disabled={code.length !== 6 || auth.busy}>{t(auth.busy ? 'Verificando tu cuenta…' : 'Iniciar sesión')}</button>
+      {auth.busy && <button type="button" className="text-button" onClick={auth.cancelSignIn}>{t('Cancelar verificación')}</button>}
+    </form>}
+    <small>{t('¿No ves tus cuentas? Copia el enlace y ábrelo donde usas Google.')}</small>
+    <button className="text-button" disabled={!url} onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'Copiado' : 'Copiar enlace')}</button>
+    {manual && <input aria-label={t('Copiar enlace')} readOnly value={url} onFocus={e => e.target.select()} />}
+  </div>;
+}
+
+// This tab never adopts, replaces, or reads a Splitcount session from the browser.
+export function BrowserPairing({ challenge }) {
+  const { t } = useI18n();
+  const [grant, setGrant] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(null);
+  const initialize = useCallback(sdk => initializeGoogle(sdk, async credential => {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true); setError(''); setCopied(false);
+    try {
+      const result = await requestPairCode(credential, challenge, AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]));
+      if (!controller.signal.aborted) setGrant(result);
+    } catch {
+      if (!controller.signal.aborted) setError('No pudimos comprobar tu sesión. Revisa tu conexión.');
+    } finally {
+      if (pending.current === controller) { pending.current = null; setBusy(false); }
+    }
+  }), [challenge]);
+  useEffect(() => {
+    if (!grant) return;
+    const timer = setTimeout(() => { setGrant(null); setError('Código incorrecto o vencido. Compruébalo o pide otro en el navegador.'); }, grant.expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [grant]);
+  async function copyCode() {
+    try { await navigator.clipboard.writeText(grant.code); setCopied(true); }
+    catch { setError('Mantén presionado el código para copiarlo.'); }
+  }
+  return <main className="session-check browser-pairing">
+    <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" />Splitcount</span>
+    {grant ? <>
+      <p>{grant.email}</p><strong className="pair-code">{grant.code}</strong>
+      <p>{t('Vuelve a la app e introduce este código en 5 minutos. No lo compartas.')}</p>
+      <button className="button primary" onClick={copyCode}>{copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'Copiado' : 'Copiar código')}</button>
+      {error && <p role="status">{t(error)}</p>}
+      <button className="text-button" onClick={() => { setError(''); setGrant(null); }}>{t('Cambiar de cuenta')}</button>
+    </> : <>
+      <p>{t('Elige la cuenta que quieres usar en la app de Splitcount.')}</p>
+      <GoogleButton auth={{ initialize, busy, error, cancelSignIn() { pending.current?.abort(); } }} />
+    </>}
+  </main>;
+}
+
+function GoogleButton({ auth, theme }) {
   const { t, resolvedLanguage } = useI18n();
   const button = useRef(null);
   const [loading, setLoading] = useState(true);

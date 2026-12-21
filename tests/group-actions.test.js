@@ -7,12 +7,12 @@ import { createInitialState } from '../src/seed.js';
 
 const { act } = Renderer;
 const { groups } = createInitialState();
-let server, HomeScreen, ShareDialog, root;
+let server, HomeScreen, ShareDialog, InvitationBar, root;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 before(async () => {
   server = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true } });
   ({ HomeScreen } = await server.ssrLoadModule('/src/Screens.jsx'));
-  ({ ShareDialog } = await server.ssrLoadModule('/src/Sharing.jsx'));
+  ({ ShareDialog, InvitationBar } = await server.ssrLoadModule('/src/Sharing.jsx'));
 });
 afterEach(async () => { await act(async () => root?.unmount()); });
 after(async () => { await server?.close(); });
@@ -93,4 +93,31 @@ test('native share and copy use the same direct link without asking for contact 
   await act(async () => copy.props.onClick());
   assert.deepEqual(sent, [`https://splitcount.raulmar.com/#grupo=${group._shared.id}.${group._shared.token}`]);
   assert.equal(root.root.findByType('input').props.value, sent[0]);
+});
+
+test('an explicit account save follows the same invitation through sign-in and approval exactly once', async () => {
+  const saveIntent = { current: null };
+  const capability = { id: crypto.randomUUID(), token: 'a'.repeat(43) };
+  const actions = [];
+  const render = (status, link = capability) => act(async () => {
+    const auth = status ? { account: { email: 'ana@example.test' }, session: {}, access: { status } } : {};
+    const element = React.createElement(InvitationBar, {
+      key: status, auth, saveIntent, capability: link, onResume() {},
+      onSignIn: () => actions.push('login'), onAdd: () => actions.push(status || 'local'),
+    });
+    if (root?.toJSON()) root.update(element);
+    else root = Renderer.create(element);
+  });
+  await render(null);
+  await act(async () => root.root.findByProps({ className: 'add-invitation' }).props.onClick());
+  await render('pending');
+  await render('approved', { ...capability, token: 'b'.repeat(43) });
+  assert.deepEqual(actions, ['login']);
+  await render('approved');
+  await render('approved');
+  assert.deepEqual(actions, ['login', 'approved']);
+  await render(null);
+  await act(async () => root.root.findByProps({ className: 'text-button' }).props.onClick());
+  await render('approved');
+  assert.deepEqual(actions, ['login', 'approved', 'local']);
 });

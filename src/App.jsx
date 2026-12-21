@@ -11,7 +11,8 @@ import ExpenseForm from './ExpenseForm.jsx';
 import { moneyInput, todayInMonterrey } from './expense-draft.js';
 import useAppNavigation from './useAppNavigation.js';
 import { GroupList, HomeScreen, PwaBanner, SettingsScreen } from './Screens.jsx';
-import { ShareDialog, IdentityDialog, JoinDialog, InvitationBar } from './Sharing.jsx';
+import { ShareDialog, IdentityDialog, JoinDialog, InvitationBar, PasteInviteDialog } from './Sharing.jsx';
+import { buildInviteLink } from './sync.js';
 import { loadTheme, saveTheme } from './themes.js';
 import useGroupSync from './useGroupSync.js';
 import useGoogleAuth from './useGoogleAuth.js';
@@ -108,18 +109,28 @@ function EmptyState({ filtered }) {
 export default function App() {
   const pwa = usePwa();
   const auth = useGoogleAuth();
+  // An explicit save survives the guest → account workspace change, never a new link.
+  const saveIntent = useRef(null);
+  useEffect(() => {
+    const clear = () => { saveIntent.current = null; };
+    window.addEventListener('hashchange', clear);
+    return () => window.removeEventListener('hashchange', clear);
+  }, []);
+  useEffect(() => {
+    if (!auth.account || auth.access?.status === 'rejected') saveIntent.current = null;
+  }, [auth.account, auth.access?.status]);
   if (auth.restore === 'checking' || auth.restore === 'unavailable') return <main className="session-check">
-    <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" />Splitcount</span>
+    <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" />Splitcount</span>
     {auth.restore === 'checking' ? <p role="status">{t('Verificando tu cuenta…')}</p> : <>
       <p role="status">{t('No pudimos comprobar tu sesión. Revisa tu conexión.')}</p>
       <button className="button primary" onClick={auth.retryRestore}>{t('Reintentar')}</button>
       <button className="text-button" onClick={auth.useGuest}>{t('Continuar como invitado')}</button>
     </>}
   </main>;
-  return <AuthContext.Provider value={auth}><Workspace key={workspaceAccess(auth).key} auth={auth} pwa={pwa} /></AuthContext.Provider>;
+  return <AuthContext.Provider value={auth}><Workspace key={workspaceAccess(auth).key} auth={auth} pwa={pwa} saveIntent={saveIntent} /></AuthContext.Provider>;
 }
 
-function Workspace({ auth, pwa }) {
+function Workspace({ auth, pwa, saveIntent }) {
   const { locale } = useI18n();
   const user = auth.session?.user;
   const dateLabel = useMemo(() => {
@@ -140,7 +151,8 @@ function Workspace({ auth, pwa }) {
     onPreview: () => { setTab('expenses'); setModal(null); },
     onJoined: remote => { openGroup(remote.id, { replace: true }); setTab('expenses'); },
   });
-  const { screen: route, navigate, openGroup, goBack } = useAppNavigation({ state, setState, onPop: handleOverlayBack, onNavigate: dismissJoin });
+  const dismissInvite = useCallback(() => { saveIntent.current = null; dismissJoin(); }, [saveIntent, dismissJoin]);
+  const { screen: route, navigate, openGroup, goBack } = useAppNavigation({ state, setState, onPop: handleOverlayBack, onNavigate: dismissInvite });
   const screen = preview ? 'group' : route;
   const [settingsSection, setSettingsSection] = useState(null);
   const showSettings = useCallback((section, replace = false) => {
@@ -216,6 +228,7 @@ function Workspace({ auth, pwa }) {
     const snapshot=overlayHistory.current;
     if(snapshot)globalThis.history?.pushState(snapshot.state,'',snapshot.url);
     if(globalThis.document?.querySelector('dialog[open][data-close-disabled="true"]'))return false;
+    if (modal?.type === 'signIn' || joinState) saveIntent.current = null;
     if (modal?.type === 'accountImport') closeAccountImport();
     else setModal(null);
     setFiltersOpen(false);
@@ -300,7 +313,7 @@ function Workspace({ auth, pwa }) {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <a className="brand" href="#" onClick={e => {e.preventDefault();navigate('groups');}} aria-label={t("Splitcount, inicio")}><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" width="36" height="36" />Splitcount</a>
+      <a className="brand" href="#" onClick={e => {e.preventDefault();navigate('groups');}} aria-label={t("Splitcount, inicio")}><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" width="36" height="36" />Splitcount</a>
 
       <nav className="main-nav" aria-label={t("Navegación principal")}><button className={screen === 'groups' || screen === 'group' ? 'active' : ''} onClick={() => navigate('groups')}><LayoutGrid size={19} />{t("Tus grupos")}</button><button className={screen === 'settings' ? 'active' : ''} onClick={openSettings}><Settings size={19} />{t("Ajustes")}</button></nav>
       <div className="sidebar-section"><span>{t("Tus grupos")}</span><button className="icon-button" aria-label={t("Crear grupo")} onClick={() => { setModal({ type: 'group' }); }}><Plus size={17} /></button></div>
@@ -326,7 +339,7 @@ function Workspace({ auth, pwa }) {
           <h1>{t('Ajustes')}</h1>
           <button className="icon-button" aria-label={t('Volver')} onClick={goBack}><X size={20} /></button>
         </> : <>
-          <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/splitcount-symbol.png`} alt="" width="26" height="26" />Splitcount</span>
+          <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" width="26" height="26" />Splitcount</span>
           <div className="home-account">{accountStatus}
             <button className="icon-button" onClick={openSettings} aria-label={t('Ajustes')}><Settings size={20} /></button>
           </div>
@@ -341,6 +354,7 @@ function Workspace({ auth, pwa }) {
         {accountId && accountSync.status === 'pending' && screen === 'groups' && <p className="account-loading" role="status">{t("Recuperando tus grupos de la cuenta…")}</p>}
         {storageError && <div className="storage-warning" role="alert">{t("No se pudieron guardar los cambios en este navegador. Descarga un respaldo antes de salir.")}<button onClick={exportJSON}>{t("Descargar respaldo")}</button></div>}
         {screen === 'groups' ? <HomeScreen groups={activeGroups} archived={state.groups.filter(item => item._archived)} preference={preference} onOpen={selectGroup} onCreate={() => setModal({ type: 'group' })} onAdd={addExpense}
+          onPaste={() => setModal({ type: 'pasteInvite' })}
           onArchive={toggleArchive} onDelete={group => setModal({ type: 'deleteGroup', group })} />
           : screen === 'settings' ? <SettingsScreen section={settingsSection} onSection={setSettingsSection} pwa={pwa} theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
             setPreference(next);
@@ -349,10 +363,13 @@ function Workspace({ auth, pwa }) {
             auth={auth} accountSync={accountSync} groups={state.groups} sharedCount={countSharedGroups(state.groups)}
             onAddLocal={() => setModal({ type: 'accountImport', groups: loadWorkspace(null).groups })} /> : group ? <>
           {group._shared && (syncStatus === 'offline' || syncStatus === 'error') && <div className="sync-error-banner" role="status"><CloudOff size={17} /><span>{t(syncError) || t("Mostrando la última copia del grupo.")}</span><button onClick={retrySync}>{t("Reintentar")}</button></div>}
-          {preview && <InvitationBar key={preview.id} auth={auth} onSignIn={openSignIn} onAdd={async () => {
-            await joinGroup();
-            setToast(accountId ? t('Grupo guardado en tu cuenta') : t('Guardado en este dispositivo'));
-          }} />}
+          {(preview || (!accountId && group._shared)) && <InvitationBar key={group.id} auth={auth} capability={group._shared}
+            saveIntent={saveIntent} saved={!preview} onSignIn={openSignIn} onAdd={async () => {
+              await joinGroup();
+              setToast(accountId ? t('Grupo guardado en tu cuenta') : t('Guardado en este dispositivo'));
+            }} onResume={() => {
+              if (!preview) history.replaceState(history.state, '', new URL(buildInviteLink(group._shared)).hash);
+            }} />}
           {me && <div className="mini-summary">{balanceLabel(myBalance)}<Balance value={myBalance} money={money} unit /></div>}
           {tab === 'expenses' ? <>
             <GroupTabs tab={tab} onTab={setTab}>
@@ -384,11 +401,16 @@ function Workspace({ auth, pwa }) {
       </main>
     </div>
 
+    {modal?.type === 'pasteInvite' && <PasteInviteDialog onClose={() => setModal(null)} onOpen={capability => {
+      setModal(null);
+      history.replaceState(history.state, '', new URL(buildInviteLink(capability)).hash);
+      void openInvite(capability);
+    }} />}
     {modal?.type === 'signIn' && !user && <Modal className="compact-dialog" title={t('Iniciar sesión')}
-      subtitle={auth.account ? t('Vuelve a entrar con {email}.', { email: auth.account.email }) : t('Recupera tus grupos compartidos.')}
-      onClose={() => setModal(null)} closeDisabled={auth.busy} showRenewal={false}>
+      subtitle={auth.account ? t('Vuelve a entrar con {email}.', { email: auth.account.email }) : saveIntent.current && group ? t('Guardar «{name}» en tu cuenta', { name: group.name }) : t('Recupera tus grupos compartidos.')}
+      onClose={() => { saveIntent.current = null; setModal(null); }} closeDisabled={auth.busy} showRenewal={false}>
       <GoogleSignIn auth={auth} theme={theme} />
-      <p className="settings-note">{t('Si no ves tus cuentas, abre Splitcount en el navegador donde usas Google.')}</p>
+      {!pwa.instalada && <p className="settings-note">{t('Si no ves tus cuentas, abre Splitcount en el navegador donde usas Google.')}</p>}
       {auth.restore === 'guest' && <button className="text-button" onClick={auth.retryRestore}>{t('Recuperar sesión')}</button>}
     </Modal>}
     {modal?.type === 'chooseGroup' && <Modal title={t('¿En qué grupo fue el gasto?')} onClose={() => setModal(null)}>
@@ -425,7 +447,7 @@ function Workspace({ auth, pwa }) {
     {modal?.type === 'import' && <ConfirmDialog title={t("Tu respaldo está listo.")} message={accountId ? t('Se añadirán {shared} grupos compartidos a tu cuenta y {local} locales a este navegador, sin borrar los existentes. Los compartidos cuentan dentro del límite de 6; los locales son ilimitados. Si falla una incorporación, las anteriores se conservan.', { shared: modal.data.groups.filter(item => item._shared).length, local: modal.data.groups.filter(item => !item._shared).length }) : t('Se importarán {count} grupos. Esto reemplazará los datos actuales de este dispositivo. Descarga un respaldo primero si quieres conservarlos.', { count: modal.data.groups.length })} label={accountId ? t("Añadir a mi cuenta") : t("Importar respaldo")} onClose={() => setModal(null)} onConfirm={async () => { if(accountId) {await accountSync.restoreBackup(modal.data.groups);} else {assertSharedGroupCapacity([],modal.data.groups.filter(item => item._shared).map(item => item.id));setState(modal.data);}navigate('groups',{replace:true});setTab('expenses'); setQuery(''); setCategory('all'); setModal(null); setToast(t("Respaldo importado. Todo en su lugar.")); }} />}
     {modal?.type === 'accountImport' && <AccountImportDialog email={auth.account.email} groups={missingGuestGroups(modal.groups, state.groups)} sharedCount={countSharedGroups(state.groups)} onClose={closeAccountImport} onImport={importGuestGroups} />}
     {modal?.type === 'help' && <Modal title={t("Compartir, así de fácil.")} subtitle={t("Tres pasos para que las cuentas no se interpongan.")} onClose={() => setModal(null)}><div className="help-steps">{[[t("Armen el grupo"), t("Ponle nombre al plan y añade a las personas que lo comparten.")], [t("Anoten los gastos"), t("Elige quién pagó y reparte por igual o con importes exactos.")], [t("Queden a mano"), t("Splitcount calcula quién debe a quién. Registren los pagos que hagan por fuera.")]].map(([title, text]) => <div key={title}><div><h3>{t(title)}</h3><p>{t(text)}</p></div></div>)}</div>
-      <p className="info-note"><ShieldCheck size={19} />{t('Quien tenga el enlace puede ver y editar los gastos sin identificarse. Para guardar el grupo, toca «Agregar a mis grupos».')}</p>
+      <p className="info-note"><ShieldCheck size={19} />{t('Quien tenga el enlace puede ver y editar los gastos sin identificarse. Para guardar el grupo, toca «Añadir a mi cuenta».')}</p>
       <button className="button primary full-width" onClick={() => setModal(null)}>{t("Vamos al plan")}<ArrowRight size={17} /></button></Modal>}
   </div>;
 }

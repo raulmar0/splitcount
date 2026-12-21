@@ -1,10 +1,19 @@
 import { SYNC_API, SyncError } from './sync.js';
 import { authorization, SESSION_ID, SESSION_LIFETIME } from './session.js';
 import { instaladaAhora } from './pwa.js';
+import { GOOGLE_CLIENT_ID } from './google-config.js';
 
 let activeLoad;
 let loadedLanguage;
 let scriptElement;
+
+export function initializeGoogle(sdk, onCredential) {
+  sdk.initialize({
+    client_id: GOOGLE_CLIENT_ID, ux_mode: 'popup', auto_select: false,
+    use_fedcm_for_button: true, button_auto_select: false,
+    callback: response => { if (typeof response?.credential === 'string') void onCredential(response.credential); },
+  });
+}
 
 function insertIdentityScript(language) {
   return new Promise((resolve, reject) => {
@@ -27,7 +36,7 @@ function insertIdentityScript(language) {
         resolve(globalThis.google.accounts.id);
       }
     };
-    const timer = setTimeout(() => finish(new Error('Google está tardando en responder. Comprueba tu conexión y vuelve a intentarlo.')), 12000);
+    const timer = setTimeout(() => finish(new Error('Google está tardando en responder. Comprueba tu conexión y vuelve a intentarlo.')), 25000);
     script.src = `https://accounts.google.com/gsi/client?hl=${language}`;
     script.async = true;
     script.onload = () => finish(globalThis.google?.accounts?.id ? null : new Error('No se pudo cargar el acceso con Google. Vuelve a intentarlo.'));
@@ -108,8 +117,31 @@ export async function revokeSession(sessionId) {
   } catch { /* An offline browser can still discard the local selector. */ }
 }
 
+export async function browserSignInUrl(verifier) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const url = new URL('./', location.href);
+  url.search = '?conectar=1';
+  url.hash = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  return url.href;
+}
+
+export async function requestPairCode(credential, challenge, signal) {
+  const response = await fetch(`${SYNC_API.replace(/\/$/, '')}/auth/pair`, {
+    method: 'POST', headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/json' },
+    credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+    body: JSON.stringify({ challenge }), signal,
+  });
+  if (!response.ok) throw new Error();
+  const grant = await response.json();
+  if (!/^\d{6}$/.test(grant?.code) || !Number.isSafeInteger(grant.expiresAt) || grant.expiresAt <= Date.now()) throw new Error();
+  return grant;
+}
+
 export async function startSession(credential, signal) {
-  const { sessionId, ...google } = await verifyGoogleCredential(credential, { signal, remember: savedSessionId() !== undefined });
+  const paired = !!credential?.verifier;
+  const { sessionId, ...google } = paired
+    ? await verifySession(credential, { signal, remember: true })
+    : await verifyGoogleCredential(credential, { signal, remember: savedSessionId() !== undefined });
   if (!sessionId) return { credential, verified: google };
   try {
     const verified = await verifySession({ sessionId }, { signal });
@@ -118,8 +150,9 @@ export async function startSession(credential, signal) {
   } catch (error) {
     // A browser that blocks the cookie can still use the original Google
     // credential in memory, but only until Google's own expiry.
-    if (error.code === 'auth_required') return { credential, verified: google };
+    if (error.code === 'auth_required' && !paired) return { credential, verified: google };
     void revokeSession(sessionId);
+    if (error.code === 'auth_required') throw new Error('No se pudo guardar la sesión. Prueba con Google aquí.');
     throw error;
   }
 }
@@ -130,7 +163,8 @@ export async function verifyGoogleCredential(credential, options = {}) {
 }
 
 export async function verifySession(credential, { fetcher = globalThis.fetch, base = SYNC_API, signal = AbortSignal.timeout(12000), remember = false } = {}) {
-  const { header, credentials } = authorization(credential);
+  const { header, credentials } = remember && credential?.verifier
+    ? { header: `Pair ${credential.verifier}.${credential.code}` } : authorization(credential);
   let response;
   try {
     response = await fetcher(`${base.replace(/\/$/, '')}/auth/${remember ? 'session' : 'me'}`, {
@@ -142,6 +176,7 @@ export async function verifySession(credential, { fetcher = globalThis.fetch, ba
       signal,
     });
   } catch { throw new Error('No pudimos comprobar tu sesión. Revisa tu conexión.'); }
+  if (response.status === 401 && credential?.verifier) throw new Error('Código incorrecto o vencido. Compruébalo o pide otro en el navegador.');
   if (response.status === 401) throw new SyncError('Tu acceso con Google no es válido o ya venció. Vuelve a iniciar sesión.', 'auth_required');
   if (!response.ok) throw new Error('No pudimos verificar tu cuenta con el servidor. Vuelve a intentarlo.');
   let data;

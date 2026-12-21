@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GOOGLE_CLIENT_ID } from './google-config.js';
-import { forgetSession, rememberSession, revokeSession, savedSessionId, SESSION_KEY, startSession, verifySession } from './google-auth.js';
+import { forgetSession, initializeGoogle, rememberSession, revokeSession, savedSessionId, SESSION_KEY, startSession, verifySession } from './google-auth.js';
 import { accountRequest, isAccountApiPath } from './account-sync.js';
 import { clearAccountCache } from './workspace-storage.js';
 import { SyncError } from './sync.js';
@@ -66,7 +65,7 @@ export default function useGoogleAuth() {
     const controller = new AbortController();
     pending.current = controller;
     setSession(null); setBusy(true); setError('');
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]);
     const previous = savedSessionId();
     try {
       const { credential, verified } = restoring
@@ -196,11 +195,7 @@ export default function useGoogleAuth() {
 
   const initialize = useCallback(sdk => {
     if (initialized.current === sdk) return;
-    sdk.initialize({
-      client_id: GOOGLE_CLIENT_ID, ux_mode: 'popup', auto_select: false,
-      use_fedcm_for_button: true, button_auto_select: false,
-      callback: response => { void signIn(response?.credential); },
-    });
+    initializeGoogle(sdk, signIn);
     initialized.current = sdk;
   }, [signIn]);
 
@@ -221,6 +216,7 @@ export default function useGoogleAuth() {
   }, [session, expire]);
 
   return { session, account, access, busy, error, initialize, signOut, cancelSignIn, refreshAccess, request, signal: identity.current?.controller.signal,
+    pair: (verifier, code) => signIn({ verifier, code }),
     restore, retryRestore: () => setRestore('checking'), useGuest: () => setRestore('guest'),
     remembered: !!identity.current?.credential.sessionId && savedSessionId() === identity.current.credential.sessionId };
 }

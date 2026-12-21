@@ -440,6 +440,8 @@ test('SDK loading is shared, handles errors/timeouts, and can retry without dupl
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const timedOut = loadGoogleIdentity();
   t.mock.timers.tick(12001);
+  assert.ok(!scripts[1].removed, 'slow connections get more than the original 12 seconds');
+  t.mock.timers.tick(13000);
   await assert.rejects(timedOut, /tardando en responder/);
   assert.equal(scripts[1].removed, true);
   t.mock.timers.reset();

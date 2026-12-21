@@ -41,7 +41,9 @@ export function inviteResponse(request, card, isImage) {
     } });
   }
   const url = new URL(request.url);
-  const page = escapeHtml(url.origin + url.pathname);
+  const branded = url.searchParams.has('branded');
+  const page = escapeHtml(branded ? `${url.origin}/?i=${url.pathname.slice(3).replace('/', '.')}` : url.origin + url.pathname);
+  const destination = branded ? '/' : APP;
   const title = card ? `${escapeHtml(card.name)} · Splitcount` : 'Splitcount';
   const description = card ? escapeHtml(card.names.join(' · ')) : 'Gastos entre amigos';
   const image = card ? `${page}.jpg` : `${APP}brand/og.jpg`;
@@ -60,8 +62,8 @@ export function inviteResponse(request, card, isImage) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${title}: ${description}">
 <meta name="twitter:card" content="summary_large_image">
-<script nonce="${nonce}">location.replace('${APP}' + location.hash)</script>
-</head><body><a href="${APP}">Splitcount</a></body></html>`;
+<script nonce="${nonce}">location.replace('${destination}' + location.hash)</script>
+</head><body><a href="${destination}">Splitcount</a></body></html>`;
   return new Response(head ? null : html, { headers: {
     ...headers, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'`,

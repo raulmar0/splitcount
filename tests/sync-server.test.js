@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { GroupStore, handleRequest } from '../sync-server/src/service.js';
 import { diffGroups } from '../src/sync-protocol.js';
-import { parseInvite } from '../src/sync.js';
+import { parseInvite, publishInvite } from '../src/sync.js';
+import site from '../pages/_worker.js';
 
 const ORIGIN = 'https://raulmar0.github.io';
 const URL_BASE = 'https://sync.example';
@@ -83,6 +84,37 @@ test('every read and patch requires the correct token, and unknown groups reveal
   assert.equal(missing.data.group, undefined);
 });
 
+test('a branded invite serves group-specific HTML and JPEG without forwarding editor credentials to the preview', async () => {
+  const api = service();
+  const { data: { group: ledger, token, revision } } = await api.create();
+  const siteOrigin = 'https://splitcount.raulmar.com';
+  const env = { SYNC: { fetch: api.fetcher } };
+  const fetcher = (url, init) => {
+    const request = new Request(url, init);
+    request.headers.set('Sec-Fetch-Site', 'same-origin');
+    return site.fetch(request, env);
+  };
+  const jpeg = await readFile(new URL('../public/brand/invite.jpg', import.meta.url));
+  const publish = draw => publishInvite({ id: ledger.id, token, revision }, draw, { base: `${siteOrigin}/api`, fetcher });
+  const shared = new URL(await publish(() => jpeg.toString('base64')));
+  assert.equal(await publish(() => assert.fail('repeated shares should not render or upload again')), shared.href);
+  assert.equal(shared.origin, siteOrigin);
+  assert.deepEqual(parseInvite(shared.hash), { id: ledger.id, token });
+  shared.hash = '';
+  assert.ok(!shared.href.includes(token));
+  assert.equal((await fetcher(shared, { method: 'HEAD' })).status, 200);
+  const html = await (await fetcher(shared)).text();
+  assert.ok(html.includes(`property="og:url" content="${shared.href}"`));
+  assert.ok(html.includes('Oaxaca · Splitcount'));
+  assert.ok(html.includes('Ana · Bea'));
+  assert.ok(html.includes(`property="og:image" content="${shared.href}.jpg"`));
+  assert.ok(!html.includes(token));
+  const picture = await fetcher(`${shared.href}.jpg`);
+  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), jpeg);
+  const foreign = new Request(`${siteOrigin}/api/auth/me`, { headers: { Origin: 'https://other.example' } });
+  assert.equal((await site.fetch(foreign, env)).status, 403);
+});
+
 test('legacy invitation cards still unfurl only escaped names and JPEG, keeping edit access in the fragment', async () => {
   const api = service();
   const { data: { group: ledger, token, revision } } = await api.create({
@@ -129,8 +161,11 @@ test('only a current authenticated share can publish a card; only changed names 
   const paid = { ...ledger, expenses: [expense('dinner')] };
   await patch(ledger, paid);
   assert.equal((await publish(2)).data.key, key);
+  assert.equal((await api.request(`${path}/preview`, { token: 'a'.repeat(43) })).response.status, 401);
+  assert.deepEqual((await api.request(`${path}/preview`, { token })).data, { key });
   const added = { ...paid, members: [...paid.members, { id: 'car', name: 'Carla' }] };
   await patch(paid, added);
+  assert.deepEqual((await api.request(`${path}/preview`, { token })).data, { key: null });
   assert.equal((await publish(2)).response.status, 409);
   assert.equal((await api.fetcher(`${page}.jpg`)).status, 404);
   const old = await (await api.fetcher(page)).text();

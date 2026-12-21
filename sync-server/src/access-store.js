@@ -1,4 +1,4 @@
-import { errorResponse, HttpError, json, readJson } from './service.js';
+import { errorResponse, HttpError, json, readJson, sameHash } from './service.js';
 import { getPushConfig, sendAdminPush, validatePushSubscription, PushValidationError, PushDeliveryError } from './push.js';
 import { SESSION_LIFETIME } from '../../src/session.js';
 
@@ -127,6 +127,26 @@ export class AccessStore {
     return json({ status: row.status, isAdmin: false });
   }
 
+  // Issue and consume under the same queue, before creating a device session.
+  async #pair(request) {
+    const grant = await readJson(request, 4096);
+    const now = Date.now();
+    const active = (await this.storage.get('pairings') ?? []).filter(item => item.expiresAt > now);
+    const matches = item => item.origin === grant.origin && item.challenge === grant.challenge;
+    if (grant.user) {
+      const others = active.filter(item => !matches(item) && item.user.id !== grant.user.id);
+      if (others.length >= 128) throw unavailable();
+      await this.storage.put('pairings', [...others, { ...grant, attempts: 5 }]);
+      return json({ ok: true });
+    }
+    const item = active.find(matches);
+    if (!item) return json({ error: 'auth_required' }, 401);
+    const valid = sameHash(item.codeHash, grant.codeHash);
+    if (valid || --item.attempts === 0) active.splice(active.indexOf(item), 1);
+    await this.storage.put('pairings', active);
+    return valid ? json({ user: item.user, expiresAt: item.expiresAt }) : json({ error: 'auth_required' }, 401);
+  }
+
   async #device(request, state) {
     const { id, hash } = await readJson(request, 4096);
     const key = `devices:${id}`;
@@ -190,6 +210,7 @@ export class AccessStore {
 
   async #handle(request) {
     const path = new URL(request.url).pathname;
+    if (path === '/pair' && request.method === 'POST') return this.#pair(request);
     const state = await this.storage.get(STATE_KEY) ?? { revision: 0, accounts: [], subscriptions: [] };
     // These routes are internal. Only freshly verified Google identities can add a device.
     if (path === '/session' && request.method === 'POST') {

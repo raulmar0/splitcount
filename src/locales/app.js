@@ -960,11 +960,11 @@ export default {
     "O Splitcount calcula quem deve a quem. Registrem os pagamentos feitos fora do app.",
     "Splitcount calcola chi deve a chi. Registrate i pagamenti effettuati fuori dall’app."
   ],
-  "Quien tenga el enlace puede ver y editar los gastos sin identificarse. Para guardar el grupo, toca «Agregar a mis grupos».": [
-    "Anyone with the link can view and edit expenses without identifying themselves. To save the group, tap “Add to my groups”.",
-    "Toute personne disposant du lien peut consulter et modifier les dépenses sans s’identifier. Pour enregistrer le groupe, touchez « Ajouter à mes groupes ».",
-    "Quem tem o link pode ver e editar as despesas sem se identificar. Para salvar o grupo, toque em “Adicionar aos meus grupos”.",
-    "Chi ha il link può vedere e modificare le spese senza identificarsi. Per salvare il gruppo, tocca «Aggiungi ai miei gruppi»."
+  "Quien tenga el enlace puede ver y editar los gastos sin identificarse. Para guardar el grupo, toca «Añadir a mi cuenta».": [
+    "Anyone with the link can view and edit expenses without identifying themselves. To save the group, tap “Add to my account”.",
+    "Toute personne disposant du lien peut consulter et modifier les dépenses sans s’identifier. Pour enregistrer le groupe, touchez « Ajouter à mon compte ».",
+    "Quem tem o link pode ver e editar as despesas sem se identificar. Para salvar o grupo, toque em “Adicionar à minha conta”.",
+    "Chi ha il link può vedere e modificare le spese senza identificarsi. Per salvare il gruppo, tocca «Aggiungi al mio account»."
   ],
   "Vamos al plan": [
     "Let’s get started",

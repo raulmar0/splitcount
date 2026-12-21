@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from '../sync-server/src/service.js';
+import { browserSignInUrl } from '../src/google-auth.js';
 
 const CLIENT_ID = 'access-tests.apps.googleusercontent.com';
 const ORIGIN = 'https://raulmar0.github.io';
@@ -86,6 +87,44 @@ async function login(api, token = applicantToken) {
   assert.ok(!JSON.stringify(data).includes(value.split('=')[1]));
   return { cookie: value, id: data.sessionId };
 }
+
+test('the browser verifies Google but only the initiating app can redeem the short code once', async t => {
+  const api = service();
+  const verifier = crypto.randomUUID();
+  globalThis.location = { href: `${ORIGIN}/splitcount/?i=preview#grupo=private` };
+  t.after(() => { delete globalThis.location; });
+  const link = new URL(await browserSignInUrl(verifier));
+  assert.equal(link.search, '?conectar=1');
+  assert.match(link.hash, /^#[0-9a-f]{64}$/);
+  assert.ok(!link.href.includes(verifier));
+  const issue = (token = applicantToken) => api.request('/auth/pair', { method: 'POST', body: { challenge: link.hash.slice(1) }, token });
+  const redeem = (code, proof = verifier, origin = ORIGIN) => handleRequest(new Request('https://sync.example/auth/session', {
+    method: 'POST', headers: { Origin: origin, Authorization: `Pair ${proof}.${code}` },
+  }), api.env);
+  assert.equal((await issue(null)).response.status, 401);
+  const { data, response } = await issue();
+  assert.equal(response.headers.get('Set-Cookie'), null);
+  assert.match(data.code, /^\d{6}$/);
+  assert.equal(data.email, 'applicant@example.test');
+  assert.ok(!JSON.stringify([...api.data.values()]).includes(applicantToken));
+  assert.equal((await redeem(data.code, crypto.randomUUID())).status, 401);
+  assert.equal((await redeem(data.code, verifier, 'https://splitcount.raulmar.com')).status, 401);
+  api.recreate();
+  const results = await Promise.all([redeem(data.code), redeem(data.code)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 401]);
+  const success = results.find(r => r.ok);
+  const session = await success.json();
+  const device = { id: session.sessionId, cookie: success.headers.get('Set-Cookie').split(';')[0] };
+  assert.equal((await api.request('/auth/me', { device })).data.access.status, 'pending');
+  assert.equal((await api.request('/account/groups', { device })).response.status, 403);
+  const next = (await issue()).data;
+  const wrong = next.code === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) assert.equal((await redeem(wrong)).status, 401);
+  assert.equal((await redeem(next.code)).status, 401);
+  const expired = (await issue()).data;
+  t.mock.method(Date, 'now', () => expired.expiresAt);
+  assert.equal((await redeem(expired.code)).status, 401);
+});
 
 test('device sign-in requires Google and both browser factors, scoped to the original origin and device', async () => {
   const api = service();

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, Link2, Plus, RefreshCw, Share2 } from 'lucide-react';
 import Modal from './Modal.jsx';
-import { buildInviteLink } from './sync.js';
+import { buildInviteLink, parseInvite, publishInvite, SYNC_API } from './sync.js';
 import { sharedGroupLimit, sharedGroupLimitMessage } from './group-limits.js';
 import { useI18n } from './i18n.jsx';
 
@@ -11,7 +11,35 @@ export function ShareDialog({ group, onShare, onClose, sharedCount, signedIn, on
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
-  const link = group._shared && buildInviteLink(group._shared);
+  const [card, setCard] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const direct = group._shared && buildInviteLink(group._shared);
+  const preview = direct && SYNC_API === '/api' && !blockedReason;
+  const signature = JSON.stringify([direct, group.name, group.members.map(member => member.name)]);
+  const current = card?.signature === signature ? card : null;
+  const link = preview ? current?.url : direct;
+  useEffect(() => {
+    if (!preview || current?.ready) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(() => {
+      controller.abort();
+      setCard({ signature, url: direct, ready: false });
+    }, 25000);
+    async function prepare() {
+      try {
+        const url = await publishInvite(group._shared, async () => {
+          const { inviteImage } = await import('./invite-image.js');
+          return inviteImage(group);
+        }, { signal });
+        if (!signal.aborted) setCard({ signature, url, ready: true });
+      } catch {
+        if (!signal.aborted) setCard({ signature, url: direct, ready: false });
+      } finally { clearTimeout(timer); }
+    }
+    void prepare();
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [preview, signature, attempt, group._shared?.revision]);
   const data = { title: `${group.name} · Splitcount`, url: link };
   const native = link && !!navigator.share && (!navigator.canShare || navigator.canShare(data));
   const atLimit = !alreadyRegistered && sharedCount >= sharedGroupLimit(signedIn);
@@ -35,7 +63,8 @@ export function ShareDialog({ group, onShare, onClose, sharedCount, signedIn, on
 
   return <Modal className="compact-dialog" title={t('Compartir grupo')} subtitle={group.name} onClose={onClose} closeDisabled={busy}>
     <div className="share-form">
-      {link ? <>
+      {direct && !link ? <p className="share-intro" role="status">{t('Preparando enlace…')}</p> : link ? <>
+        {current?.ready && <p className="share-intro">{t('La vista previa incluye el nombre del grupo y sus integrantes.')}</p>}
         <p className="share-intro">{t('Cualquier persona con este enlace puede ver y editar el grupo. Compártelo solo con quienes participan.')}</p>
         {native && <button className="button primary" onClick={share}><Share2 size={18} />{t('Compartir enlace')}</button>}
         <button className={`button ${native ? 'secondary' : 'primary'}`} onClick={copy} aria-live="polite">
@@ -44,6 +73,10 @@ export function ShareDialog({ group, onShare, onClose, sharedCount, signedIn, on
         {manual && <label>{t('Selecciona y copia el enlace del campo de abajo.')}
           <input autoFocus aria-label={t('Enlace de invitación')} readOnly value={link} onFocus={e => e.target.select()} />
         </label>}
+        {current?.ready === false && <div role="status">
+          <p className="share-intro">{t('El enlace funciona sin la vista previa del grupo.')}</p>
+          <button className="text-button" onClick={() => { setCard(null); setCopied(false); setAttempt(attempt + 1); }}><RefreshCw size={16} />{t('Reintentar')}</button>
+        </div>}
       </> : blockedReason || atLimit ? <>
         <p className="share-intro" role="status">{t('El grupo está guardado.')} {t(blockedReason || sharedGroupLimitMessage(signedIn))}</p>
         {(!signedIn || blockedReason) && <button className="button primary" onClick={onSignIn}>{t(pendingApproval ? 'Ver aprobación' : signedIn ? 'Ver mi cuenta' : 'Iniciar sesión con Google')}</button>}
@@ -56,24 +89,59 @@ export function ShareDialog({ group, onShare, onClose, sharedCount, signedIn, on
   </Modal>;
 }
 
-export function InvitationBar({ auth, onSignIn, onAdd }) {
+export function PasteInviteDialog({ onOpen, onClose }) {
+  const { t } = useI18n();
+  const [link, setLink] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  function submit(event) {
+    event.preventDefault();
+    const capability = parseInvite(link.slice(link.indexOf('#')));
+    if (!capability) return setInvalid(true);
+    onOpen(capability);
+  }
+  return <Modal className="compact-dialog" title={t('Abrir enlace de grupo')} onClose={onClose}>
+    <form className="form-stack" onSubmit={submit}>
+      <label>{t('Enlace de invitación')}<input type="url" placeholder="https://splitcount.raulmar.com/…" autoComplete="off" spellCheck={false}
+        value={link} onChange={event => { setLink(event.target.value.trim()); setInvalid(false); }} required aria-invalid={invalid} /></label>
+      {invalid && <p className="form-error" role="alert">{t('El enlace del grupo no es válido. Pide que te lo compartan de nuevo.')}</p>}
+      <button className="button primary" disabled={!link}>{t('Abrir grupo')}<ArrowRight size={18} /></button>
+    </form>
+  </Modal>;
+}
+
+export function InvitationBar({ auth, capability, saved, saveIntent, onResume, onSignIn, onAdd }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const pending = auth.access?.status === 'pending';
+  const pending = auth.session && auth.access?.status === 'pending';
+  const approved = auth.session && auth.access?.status === 'approved';
   async function run(action) {
     setBusy(true); setError('');
     try { await action(); } catch (failure) { setError(failure.message); } finally { setBusy(false); }
   }
+  useEffect(() => {
+    if (!approved || saved || saveIntent.current?.id !== capability.id || saveIntent.current.token !== capability.token) return;
+    saveIntent.current = null;
+    void run(onAdd);
+  }, [approved, saved, capability, saveIntent, onAdd]);
+  function addToAccount() {
+    if (approved) return run(onAdd);
+    saveIntent.current = capability;
+    onResume();
+    if (!pending) return onSignIn();
+    return run(async () => {
+      const result = await auth.refreshAccess();
+      if (result.access.status === 'pending') setError('Tu cuenta sigue pendiente de aprobación.');
+    });
+  }
   return <section className="invitation-bar">
-    <button className="add-invitation" onClick={() => run(onAdd)} disabled={busy}>
-      <Plus size={19} />
-      <span>{t(busy ? 'Guardando…' : 'Agregar a mis grupos')}
-        <small>{auth.session && !pending ? auth.account.email : t(pending ? 'Solo en este dispositivo mientras esperas aprobación.' : 'Solo en este dispositivo')}</small>
+    <button className="add-invitation" onClick={addToAccount} disabled={busy || auth.busy}>
+      {pending ? <RefreshCw size={19} /> : <Plus size={19} />}
+      <span>{t(pending ? busy ? 'Consultando…' : 'Comprobar aprobación' : busy ? 'Guardando…' : 'Añadir a mi cuenta')}
+        <small>{approved ? auth.account.email : t(pending ? 'Si ya tienes acceso, el grupo se guardará en tu cuenta.' : 'Usa la misma cuenta en la app y el navegador.')}</small>
       </span>
     </button>
-    {!auth.session ? <button className="text-button" onClick={onSignIn} disabled={busy}>{t('Iniciar sesión')}</button>
-      : pending && <button className="text-button" onClick={() => run(auth.refreshAccess)} disabled={busy}>{t('Comprobar aprobación')}</button>}
+    {!saved && !approved && <button className="text-button" onClick={() => { saveIntent.current = null; return run(onAdd); }} disabled={busy || auth.busy}>{t('Solo en este dispositivo')}</button>}
     {error && <p className="form-error" role="alert">{t(error)}</p>}
   </section>;
 }
