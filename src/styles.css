@@ -149,7 +149,7 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 }
 .topbar-groups { border-bottom: 0; }
 .home-account { display: flex; align-items: center; min-width: 0; }
-.account-status { min-width: 0; padding: 0; line-height: 1.35; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-status { min-width: 0; margin-right: 6px; padding: 0; line-height: 1.35; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-status:hover { color: var(--accent); }
 .session-check { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: 100dvh; padding: 24px; text-align: center; }
 .session-check p { max-width: 32ch; color: var(--muted); }
@@ -176,7 +176,9 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
   border-radius: var(--radius-control);
   color: var(--muted);
 }
-.icon-button:hover { background: var(--raised); color: var(--text); }
+@media (hover: hover) {
+  .icon-button:hover { background: var(--raised); color: var(--text); }
+}
 .icon-button:active { background: var(--active); }
 .button {
   display: inline-flex;
@@ -242,6 +244,7 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .group-card-balance { text-align: right; max-width: 48%; }
 .group-card-balance strong { font-size: 17px; letter-spacing: -.025em; }
 @media (max-width: 359px) {
+  .topbar-groups .mobile-brand { font-size: 19px; }
   .group-card { gap: 9px; }
   .group-card-mark { width: 36px; height: 36px; }
   .group-row .group-card-mark { margin-left: calc(-45px * var(--reveal)); }
