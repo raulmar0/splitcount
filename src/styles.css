@@ -429,6 +429,14 @@ input[aria-invalid='true'], select[aria-invalid='true'], textarea[aria-invalid='
 .modal-actions > .button { padding-left: 12px; padding-right: 12px; }
 .form-error { padding: 12px 14px; border-radius: var(--radius-control); background: var(--negative-bg); color: var(--negative); font-size: 14px; line-height: 1.6; }
 .field-hint { margin-top: -10px; color: var(--faint); font-size: 12px; line-height: 1.6; }
+.group-storage :is(.custom-select-trigger, .custom-select-option) { display: grid; grid-template-columns: 1fr 17px; gap: 8px; }
+.group-storage :is(.custom-select-trigger, .custom-select-option) > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.group-storage small {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px;
+  color: var(--accent); background: color-mix(in srgb, currentColor 13%, transparent);
+  font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.group-storage small[data-full='true'] { color: var(--negative); }
 .label-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text); font-size: 14px; font-weight: 500; }
 .label-row > .muted { color: var(--faint); font-size: 12px; font-weight: 400; }
 .member-inputs { display: flex; flex-direction: column; gap: 12px; }

@@ -18,17 +18,41 @@ export default {
     "Edite os detalhes ou adicione mais alguém.",
     "Modifica i dettagli o aggiungi qualcuno."
   ],
-  "Ponle nombre al plan y añade a quienes lo comparten.": [
-    "Name your plan and add the people joining in.",
-    "Nommez votre projet et ajoutez les participants.",
-    "Dê um nome ao plano e adicione os participantes.",
-    "Dai un nome al programma e aggiungi i partecipanti."
-  ],
   "Guardar en": [
     "Save to",
     "Enregistrer dans",
     "Salvar em",
     "Salva in"
+  ],
+  "Mi cuenta en la nube": [
+    "My cloud account",
+    "Mon compte cloud",
+    "Minha conta na nuvem",
+    "Il mio account cloud"
+  ],
+  "{count} disponible": [
+    "{count} available",
+    "{count} disponible",
+    "{count} disponível",
+    "{count} disponibile"
+  ],
+  "{count} disponibles": [
+    "{count} available",
+    "{count} disponibles",
+    "{count} disponíveis",
+    "{count} disponibili"
+  ],
+  "Local en el dispositivo": [
+    "On this device",
+    "Sur cet appareil",
+    "Neste dispositivo",
+    "Su questo dispositivo"
+  ],
+  "Ilimitados": [
+    "Unlimited",
+    "Illimité",
+    "Ilimitados",
+    "Illimitati"
   ],
   "Mi cuenta · sincronizado": [
     "My account · synced",
@@ -47,12 +71,6 @@ export default {
     "Connectez-vous avec un compte approuvé pour synchroniser vos groupes.",
     "Entre com uma conta aprovada para sincronizar seus grupos.",
     "Accedi con un account approvato per sincronizzare i gruppi."
-  ],
-  "Disponible en todos tus dispositivos al entrar con tu cuenta.": [
-    "Available on all your devices when you sign in.",
-    "Disponible sur tous vos appareils en vous connectant.",
-    "Disponível em todos os seus dispositivos ao entrar na conta.",
-    "Disponibile su tutti i dispositivi quando accedi."
   ],
   "Se guarda en este navegador. Puedes invitar a otras personas después.": [
     "Saved in this browser. You can invite others later.",

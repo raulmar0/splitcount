@@ -7,15 +7,47 @@ import { createInitialState } from '../src/seed.js';
 
 const { act } = Renderer;
 const { groups } = createInitialState();
-let server, HomeScreen, ShareDialog, PasteInviteDialog, InvitationBar, root;
+let server, HomeScreen, GroupForm, ShareDialog, PasteInviteDialog, InvitationBar, root;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 before(async () => {
   server = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true } });
   ({ HomeScreen } = await server.ssrLoadModule('/src/Screens.jsx'));
+  ({ default: GroupForm } = await server.ssrLoadModule('/src/GroupForm.jsx'));
   ({ ShareDialog, PasteInviteDialog, InvitationBar } = await server.ssrLoadModule('/src/Sharing.jsx'));
 });
 afterEach(async () => { await act(async () => root?.unmount()); });
 after(async () => { await server?.close(); });
+
+test('group creation shows remaining cloud slots and keeps the default currency without asking for a description', async () => {
+  const saved = [];
+  const form = sharedCount => React.createElement(GroupForm, {
+    signedIn: true, sharedCount, defaultCurrency: 'EUR', selfName: 'Ana', onSave: (group, storage) => saved.push({ group, storage }),
+  });
+  await act(async () => {
+    root = Renderer.create(form(2), {
+      createNodeMock: () => ({ showModal() {}, close() {}, querySelector() {}, addEventListener() {}, removeEventListener() {} }),
+    });
+  });
+  const destination = () => root.root.findByProps({ role: 'combobox' });
+  const badge = () => destination().findByType('small').children.at(-1);
+  assert.equal(destination().findByType('span').children[0], 'Mi cuenta en la nube');
+  assert.equal(badge(), '4 disponibles');
+  const inputs = root.root.findAllByType('input');
+  assert.equal(inputs.length, 3);
+  await act(async () => {
+    inputs[0].props.onChange({ target: { value: 'Viaje' } });
+    inputs[2].props.onChange({ target: { value: 'Luis' } });
+    root.update(form(5));
+  });
+  assert.equal(badge(), '1 disponible');
+  await act(async () => root.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+  assert.equal(saved[0].storage, 'shared');
+  assert.equal(saved[0].group.currency, 'EUR');
+  assert.equal(saved[0].group.description, '');
+  await act(async () => root.update(form(7)));
+  assert.equal(badge(), '0 disponibles');
+  assert.equal(root.root.findByProps({ value: 'save' }).props.disabled, true);
+});
 
 test('horizontal drags reveal actions only for the target row and never commit an action on release', async () => {
   const actions = [];

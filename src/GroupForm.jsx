@@ -1,6 +1,6 @@
 import { useI18n } from './i18n.jsx';
 import { useState } from 'react';
-import { ArrowRight, Plus, X } from 'lucide-react';
+import { ArrowRight, Cloud, InfinityIcon, Plus, X } from 'lucide-react';
 import Modal from './Modal.jsx';
 import CustomSelect from './CustomSelect.jsx';
 import { normalizeMembers } from './groups.js';
@@ -19,7 +19,8 @@ export default function GroupForm({ group, defaultCurrency, onSave, onClose, sel
   const [draftId] = useState(uid);
   const [storage, setStorage] = useState(signedIn && canShare ? 'shared' : 'local');
   const canInvite = !group || members.length > group.members.length;
-  const atLimit = sharedCount >= sharedGroupLimit(true) && sharedCreationId(accountGroups, draftId) === draftId;
+  const available = Math.max(0, sharedGroupLimit(true) - sharedCount);
+  const atLimit = available === 0 && sharedCreationId(accountGroups, draftId) === draftId;
   const storageBlocked = !group && storage === 'shared' && (!canShare || atLimit);
 
   async function submit(event) {
@@ -35,20 +36,28 @@ export default function GroupForm({ group, defaultCurrency, onSave, onClose, sel
     } catch (failure) { setError(failure.message); } finally { setBusy(false); }
   }
 
-  return <Modal title={group ? t("Editar grupo") : t("Crear grupo")} subtitle={group ? t("Edita los detalles o suma a alguien más.") : t("Ponle nombre al plan y añade a quienes lo comparten.")} onClose={onClose} closeDisabled={busy}>
+  return <Modal title={group ? t("Editar grupo") : t("Crear grupo")} subtitle={group && t("Edita los detalles o suma a alguien más.")} onClose={onClose} closeDisabled={busy}>
     <form onSubmit={submit} className="form-stack" autoComplete="off">
-      {!group && <>
-        {signedIn && <label>{t("Guardar en")}<CustomSelect value={storage} onChange={setStorage} aria-label={t("Guardar en")} aria-describedby="group-storage-hint" options={[
-          { value: 'shared', label: t("Mi cuenta · sincronizado"), disabled: !canShare },
-          { value: 'local', label: t("Este dispositivo") },
-        ]} /></label>}
-        {signedIn && !canShare && <p className="settings-note">{t("Inicia sesión con una cuenta aprobada para sincronizar tus grupos.")}</p>}
-        <p id="group-storage-hint" className="settings-note">{storage === 'shared' ? t("Disponible en todos tus dispositivos al entrar con tu cuenta.") : t("Se guarda en este navegador. Puedes invitar a otras personas después.")} {t(signedIn ? '{used} de {limit} grupos sincronizados en tu cuenta.' : pendingApproval ? '{used} de {limit} grupo compartido mientras esperas aprobación.' : '{used} de {limit} grupo compartido sin cuenta.', { used: sharedCount, limit: sharedGroupLimit(signedIn) })}</p>
+      {!group && signedIn && <>
+        <label>{t("Guardar en")}<CustomSelect className="group-storage" value={storage} onChange={setStorage} aria-label={t("Guardar en")} options={[
+          { value: 'shared', disabled: !canShare, label: t('Mi cuenta en la nube'),
+            badge: <small data-full={available === 0}><Cloud size={14} aria-hidden="true" />{t(available === 1 ? '{count} disponible' : '{count} disponibles', { count: available })}</small> },
+          { value: 'local', label: t('Local en el dispositivo'),
+            badge: <small><InfinityIcon size={14} aria-hidden="true" />{t('Ilimitados')}</small> },
+        ]} /></label>
+        {!canShare && <p className="settings-note">{t("Inicia sesión con una cuenta aprobada para sincronizar tus grupos.")}</p>}
         {storageBlocked && <p className="form-error" role="alert">{t("Tu cuenta tiene 6 grupos sincronizados. Sal de uno o elige guardar solo en este dispositivo.")}</p>}
       </>}
+      {!group && !signedIn && <p className="settings-note">
+        {t("Se guarda en este navegador. Puedes invitar a otras personas después.")} {t(pendingApproval
+          ? '{used} de {limit} grupo compartido mientras esperas aprobación.' : '{used} de {limit} grupo compartido sin cuenta.',
+        { used: sharedCount, limit: sharedGroupLimit(false) })}
+      </p>}
       <label>{t("Nombre del grupo")}<input autoFocus required maxLength={60} placeholder={t("¿Cuál es el próximo plan?")} value={name} onChange={event => setName(event.target.value)} /></label>
-      <label>{t("Descripción")} <span className="optional">{t("opcional")}</span><input maxLength={200} placeholder={t("Unas palabras sobre este grupo")} value={description} onChange={event => setDescription(event.target.value)} /></label>
-      <p className="field-hint">{t('Moneda')}: {currency}</p>
+      {group && <>
+        <label>{t("Descripción")} <span className="optional">{t("opcional")}</span><input maxLength={200} placeholder={t("Unas palabras sobre este grupo")} value={description} onChange={event => setDescription(event.target.value)} /></label>
+        <p className="field-hint">{t('Moneda')}: {currency}</p>
+      </>}
       <div className="label-row"><span>{t("¿Quiénes se apuntan?")}</span><span className="muted">{t('{count} personas', { count: members.length })}</span></div>
       <div className="member-inputs">{members.map((member, index) => <div className="member-input" key={member.id}>
         <span className={`avatar avatar-${index % 5} small`} aria-hidden="true">{(member.name || '?').slice(0, 1).toUpperCase()}</span>

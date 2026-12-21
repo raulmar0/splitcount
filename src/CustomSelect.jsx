@@ -80,7 +80,7 @@ export default function CustomSelect({ value, onChange, options, id, disabled = 
       {...aria} aria-label={aria['aria-label'] || implicitLabel || undefined}
       disabled={disabled || !options.some(option => !option.disabled)}
       className="custom-select-trigger" onClick={control.toggle} onKeyDown={control.onKeyDown}
-    ><span>{control.selected?.label || t("Seleccionar")}</span><ChevronDown size={17} aria-hidden="true" /></button>
+    ><span>{control.selected?.label || t("Seleccionar")}{control.selected?.badge}</span><ChevronDown size={17} aria-hidden="true" /></button>
     {control.open && <span ref={popup} id={listId} role="listbox" aria-label={aria['aria-label'] || implicitLabel || t("Opciones")} className="custom-select-popup" style={position || { visibility: 'hidden' }}>
       {options.map((option, index) => <span
         key={option.value} id={optionId(index)} role="option" data-option-index={index}
@@ -89,7 +89,7 @@ export default function CustomSelect({ value, onChange, options, id, disabled = 
         onPointerMove={event => { if (event.pointerType !== 'touch') control.highlight(index); }}
         onMouseDown={event => event.preventDefault()}
         onClick={event => { event.preventDefault(); event.stopPropagation(); control.choose(index); trigger.current?.focus(); }}
-      ><span>{option.label}</span>{option.value === value && <Check size={17} aria-hidden="true" />}</span>)}
+      ><span>{option.label}{option.badge}</span>{option.value === value && <Check size={17} aria-hidden="true" />}</span>)}
     </span>}
   </span>;
 }
