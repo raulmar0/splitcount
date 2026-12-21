@@ -584,12 +584,12 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
 .google-signin-button iframe { display: block; color-scheme: normal; }
 .google-signin > .google-signin-status { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-control); background: var(--raised); color: var(--muted); font-size: 14px; }
 .google-signin-status > svg { animation: control-spin 1s linear infinite; }
-.pairing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; color: var(--muted); }
-.pairing .button { text-decoration: none; white-space: normal; }
+.pairing { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 400px; min-height: 44px; gap: 6px; }
+.google-continue { background: white; color: #1f1f1f; border-color: #747775; text-decoration: none; white-space: normal; }
+.google-continue:hover { background: #f2f2f2; }
+.google-account > .google-signin:first-child { margin-top: 0; }
 .pairing .form-stack { gap: 10px; }
-.pairing small { font-size: 13px; }
-.pairing .text-button { color: var(--accent); margin-top: -10px; }
-.pairing + .text-button { color: var(--muted); }
+.pairing .text-button { justify-self: center; color: var(--accent); }
 .browser-pairing { width: min(100%, 430px); margin-inline: auto; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .pair-code { padding: 12px 22px; border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: .14em; user-select: all; }
 

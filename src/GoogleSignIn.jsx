@@ -1,6 +1,6 @@
 import { useI18n } from './i18n.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Copy, LoaderCircle } from 'lucide-react';
+import { Check, Copy, LoaderCircle } from 'lucide-react';
 import { browserSignInUrl, initializeGoogle, loadGoogleIdentity, requestPairCode } from './google-auth.js';
 import { instaladaAhora } from './pwa.js';
 import { SESSION_ID } from './session.js';
@@ -17,13 +17,7 @@ function pendingPairing() {
 }
 
 export default function GoogleSignIn({ auth, theme }) {
-  const { t } = useI18n();
-  const [external, setExternal] = useState(instaladaAhora);
-  if (!external) return <GoogleButton auth={auth} theme={theme} />;
-  return <>
-    <AppPairing auth={auth} />
-    <button className="text-button" disabled={auth.busy} onClick={() => setExternal(false)}>{t('Usar Google aquí')}</button>
-  </>;
+  return instaladaAhora() ? <AppPairing auth={auth} /> : <GoogleButton auth={auth} theme={theme} />;
 }
 
 function AppPairing({ auth }) {
@@ -32,8 +26,6 @@ function AppPairing({ auth }) {
   const [verifier] = useState(() => resumed || crypto.randomUUID());
   const [url, setUrl] = useState('');
   const [opened, setOpened] = useState(!!resumed);
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
   const [code, setCode] = useState('');
   useEffect(() => {
     void browserSignInUrl(verifier).then(setUrl);
@@ -43,28 +35,26 @@ function AppPairing({ auth }) {
   }, [verifier]);
   function start() {
     setOpened(true);
+    setCode('');
     try { sessionStorage.setItem(PAIR_KEY, JSON.stringify({ verifier, until: Date.now() + 10 * 60000 })); }
     catch { /* The current tab can still complete the exchange. */ }
   }
-  async function copy() {
-    start();
-    try { await navigator.clipboard.writeText(url); setCopied(true); }
-    catch { setManual(true); }
-  }
   return <div className="pairing">
-    <p>{t('Elige tu cuenta de Google en el navegador y vuelve aquí con el código.')}</p>
-    {url && <a className="button primary" href={url} target="_blank" rel="external noopener noreferrer" onClick={start}>
-      {t('Abrir navegador')}<ArrowUpRight size={18} />
-    </a>}
     {opened && <form className="form-stack" onSubmit={event => { event.preventDefault(); void auth.pair(verifier, code); }}>
       <label>{t('Código de 6 dígitos')}<input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required disabled={auth.busy} /></label>
       {auth.error && <p className="form-error" role="alert">{t(auth.error)}</p>}
       <button className="button secondary" disabled={code.length !== 6 || auth.busy}>{t(auth.busy ? 'Verificando tu cuenta…' : 'Iniciar sesión')}</button>
       {auth.busy && <button type="button" className="text-button" onClick={auth.cancelSignIn}>{t('Cancelar verificación')}</button>}
     </form>}
-    <small>{t('¿No ves tus cuentas? Copia el enlace y ábrelo donde usas Google.')}</small>
-    <button className="text-button" disabled={!url} onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'Copiado' : 'Copiar enlace')}</button>
-    {manual && <input aria-label={t('Copiar enlace')} readOnly value={url} onFocus={e => e.target.select()} />}
+    {url && !auth.busy && <a className={opened ? 'text-button' : 'button google-continue'} href={url} target="_blank" rel="external noopener noreferrer" onClick={start}>
+      {!opened && <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <path fill="#4285F4" d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.258h2.909c1.702-1.567 2.683-3.875 2.683-6.614Z" />
+        <path fill="#34A853" d="M9 18c2.43 0 4.468-.806 5.957-2.181l-2.909-2.258c-.806.54-1.836.859-3.048.859-2.344 0-4.328-1.583-5.036-3.711H.957v2.332A9 9 0 0 0 9 18Z" />
+        <path fill="#FBBC05" d="M3.964 10.709a5.41 5.41 0 0 1 0-3.418V4.959H.957a9.01 9.01 0 0 0 0 8.082Z" />
+        <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.441 1.346l2.581-2.581C13.464.892 11.426 0 9 0A9 9 0 0 0 .957 4.959l3.007 2.332C4.672 5.163 6.656 3.58 9 3.58Z" />
+      </svg>}
+      {t(opened ? 'Volver a abrir Google' : 'Continuar con Google')}
+    </a>}
   </div>;
 }
 
@@ -107,10 +97,7 @@ export function BrowserPairing({ challenge }) {
       <button className="button primary" onClick={copyCode}>{copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'Copiado' : 'Copiar código')}</button>
       {error && <p role="status">{t(error)}</p>}
       <button className="text-button" onClick={() => { setError(''); setGrant(null); }}>{t('Cambiar de cuenta')}</button>
-    </> : <>
-      <p>{t('Elige la cuenta que quieres usar en la app de Splitcount.')}</p>
-      <GoogleButton auth={{ initialize, busy, error, cancelSignIn() { pending.current?.abort(); } }} />
-    </>}
+    </> : <GoogleButton auth={{ initialize, busy, error, cancelSignIn() { pending.current?.abort(); } }} />}
   </main>;
 }
 

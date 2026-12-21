@@ -138,7 +138,8 @@ export function InvitationBar({ auth, capability, saved, saveIntent, onResume, o
     <button className="add-invitation" onClick={addToAccount} disabled={busy || auth.busy}>
       {pending ? <RefreshCw size={19} /> : <Plus size={19} />}
       <span>{t(pending ? busy ? 'Consultando…' : 'Comprobar aprobación' : busy ? 'Guardando…' : 'Añadir a mi cuenta')}
-        <small>{approved ? auth.account.email : t(pending ? 'Si ya tienes acceso, el grupo se guardará en tu cuenta.' : 'Usa la misma cuenta en la app y el navegador.')}</small>
+        {approved && <small>{auth.account.email}</small>}
+        {pending && <small>{t('Si ya tienes acceso, el grupo se guardará en tu cuenta.')}</small>}
       </span>
     </button>
     {!saved && !approved && <button className="text-button" onClick={() => { saveIntent.current = null; return run(onAdd); }} disabled={busy || auth.busy}>{t('Solo en este dispositivo')}</button>}

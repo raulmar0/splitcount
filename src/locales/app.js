@@ -6,7 +6,6 @@ export default {
   'Grupo archivado': ['Group archived', 'Groupe archivé', 'Grupo arquivado', 'Gruppo archiviato'],
   'Grupo desarchivado': ['Group unarchived', 'Groupe désarchivé', 'Grupo desarquivado', 'Gruppo ripristinato'],
   'Grupo guardado en tu cuenta': ['Group saved to your account', 'Groupe enregistré dans votre compte', 'Grupo salvo na sua conta', 'Gruppo salvato nel tuo account'],
-  'Si no ves tus cuentas, abre Splitcount en el navegador donde usas Google.': ['If you don’t see your accounts, open Splitcount in the browser where you use Google.', 'Si vos comptes ne s’affichent pas, ouvrez Splitcount dans le navigateur où vous utilisez Google.', 'Se não vir suas contas, abra o Splitcount no navegador em que usa o Google.', 'Se non vedi i tuoi account, apri Splitcount nel browser in cui usi Google.'],
   'a': ['to', 'à', 'para', 'a'],
   '{count} resultado': ['{count} result', '{count} résultat', '{count} resultado', '{count} risultato'],
   'Importes redondeados': ['Rounded amounts', 'Montants arrondis', 'Valores arredondados', 'Importi arrotondati'],

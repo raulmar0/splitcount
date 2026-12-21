@@ -407,11 +407,8 @@ function Workspace({ auth, pwa, saveIntent }) {
       void openInvite(capability);
     }} />}
     {modal?.type === 'signIn' && !user && <Modal className="compact-dialog" title={t('Iniciar sesión')}
-      subtitle={auth.account ? t('Vuelve a entrar con {email}.', { email: auth.account.email }) : saveIntent.current && group ? t('Guardar «{name}» en tu cuenta', { name: group.name }) : t('Recupera tus grupos compartidos.')}
       onClose={() => { saveIntent.current = null; setModal(null); }} closeDisabled={auth.busy} showRenewal={false}>
       <GoogleSignIn auth={auth} theme={theme} />
-      {!pwa.instalada && <p className="settings-note">{t('Si no ves tus cuentas, abre Splitcount en el navegador donde usas Google.')}</p>}
-      {auth.restore === 'guest' && <button className="text-button" onClick={auth.retryRestore}>{t('Recuperar sesión')}</button>}
     </Modal>}
     {modal?.type === 'chooseGroup' && <Modal title={t('¿En qué grupo fue el gasto?')} onClose={() => setModal(null)}>
       <GroupList groups={activeGroups} preference={preference} onOpen={openExpenseFor} />

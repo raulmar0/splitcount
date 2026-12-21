@@ -27,13 +27,11 @@ export default function GoogleAccount({ auth, theme, accountSync, count = 0, sha
       {(error || accountSync.error) && <p className="form-error" role="alert">{t(error || accountSync.error)}</p>}
       <button className="button secondary" onClick={() => auth.signOut()}><LogOut size={17} />{t("Cerrar sesión")}</button>
       {auth.session && <p className="settings-note">{auth.remembered ? t('La sesión se mantiene hasta 30 días en este dispositivo.') : t('Este navegador no pudo recordar tu sesión. Tendrás que volver a entrar al recargar.')}</p>}
+      <p className="settings-note">{t("Grupos locales ilimitados y sin límite de movimientos en ambos modos.")}</p>
+      <p className="settings-note">{auth.access?.status === 'pending' ? t("Tus grupos siguen en el espacio invitado de este navegador, también al cerrar sesión. Al aprobarte podrás incorporarlos a tu cuenta desde Ajustes; sus originales se conservan.") : t("Tus grupos compartidos se recuperan al entrar con esta cuenta en otro dispositivo. Los locales permanecen en este navegador. Cerrar sesión limpia la copia de los compartidos y conserva los locales para cuando vuelvas a entrar.")}</p>
     </> : <>
-      <p>{t("Sin cuenta: 1 grupo compartido. Con Google y aprobación: hasta 6 grupos compartidos.")}</p>
       {auth.restore === 'guest' && <button className="text-button" onClick={auth.retryRestore}>{t('Recuperar sesión')}</button>}
       <GoogleSignIn auth={auth} theme={theme} />
-      <p className="settings-note">{t("Mientras esperas aprobación sigues en modo invitado, con 1 grupo compartido. La aprobación habilita los 6 grupos compartidos y su recuperación con Google.")}</p>
     </>}
-    <p className="settings-note">{t("Grupos locales ilimitados y sin límite de movimientos en ambos modos.")}</p>
-    <p className="settings-note">{auth.access?.status === 'pending' ? t("Tus grupos siguen en el espacio invitado de este navegador, también al cerrar sesión. Al aprobarte podrás incorporarlos a tu cuenta desde Ajustes; sus originales se conservan.") : auth.account ? t("Tus grupos compartidos se recuperan al entrar con esta cuenta en otro dispositivo. Los locales permanecen en este navegador. Cerrar sesión limpia la copia de los compartidos y conserva los locales para cuando vuelvas a entrar.") : t("Con una cuenta aprobada puedes recuperar tus grupos en otros dispositivos. Tus grupos locales solo se incorporan cuando tú los eliges.")}</p>
   </div>;
 }

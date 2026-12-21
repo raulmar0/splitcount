@@ -234,18 +234,6 @@ export default {
     "Sair da conta",
     "Esci"
   ],
-  "Sin cuenta: 1 grupo compartido. Con Google y aprobación: hasta 6 grupos compartidos.": [
-    "Without an account: 1 shared group. With Google and approval: up to 6 shared groups.",
-    "Sans compte : 1 groupe partagé. Avec Google et approbation : jusqu'à 6 groupes partagés.",
-    "Sem conta: 1 grupo compartilhado. Com Google e aprovação: até 6 grupos compartilhados.",
-    "Senza account: 1 gruppo condiviso. Con Google e approvazione: fino a 6 gruppi condivisi."
-  ],
-  "Mientras esperas aprobación sigues en modo invitado, con 1 grupo compartido. La aprobación habilita los 6 grupos compartidos y su recuperación con Google.": [
-    "While awaiting approval, you remain in guest mode with 1 shared group. Approval enables 6 shared groups and recovery with Google.",
-    "En attendant l'approbation, vous restez en mode invité avec 1 groupe partagé. L'approbation permet 6 groupes partagés et leur récupération avec Google.",
-    "Enquanto aguarda aprovação, você continua no modo visitante com 1 grupo compartilhado. A aprovação libera 6 grupos compartilhados e a recuperação com Google.",
-    "In attesa di approvazione resti ospite con 1 gruppo condiviso. L'approvazione consente 6 gruppi condivisi e il recupero con Google."
-  ],
   "Grupos locales ilimitados y sin límite de movimientos en ambos modos.": [
     "Unlimited local groups and transactions in both modes.",
     "Groupes locaux et mouvements illimités dans les deux modes.",
@@ -264,22 +252,9 @@ export default {
     "Seus grupos compartilhados são recuperados ao entrar com esta conta em outro dispositivo. Os locais ficam neste navegador. Sair limpa as cópias compartilhadas e mantém os locais para o próximo acesso.",
     "I gruppi condivisi vengono recuperati accedendo con questo account su un altro dispositivo. I gruppi locali restano in questo browser. L'uscita rimuove le copie condivise e conserva i gruppi locali per il prossimo accesso."
   ],
-  "Con una cuenta aprobada puedes recuperar tus grupos en otros dispositivos. Tus grupos locales solo se incorporan cuando tú los eliges.": [
-    "With an approved account, recover your groups on other devices. Local groups are added only when you choose them.",
-    "Avec un compte approuvé, récupérez vos groupes sur d'autres appareils. Les groupes locaux ne sont ajoutés que sur votre sélection.",
-    "Com uma conta aprovada, recupere seus grupos em outros dispositivos. Os grupos locais só são adicionados quando você os escolhe.",
-    "Con un account approvato puoi recuperare i gruppi su altri dispositivi. I gruppi locali vengono aggiunti solo quando li scegli."
-  ],
   'Sin sesión': ['Signed out', 'Non connecté', 'Sem sessão', 'Disconnesso'],
   'Iniciar sesión': ['Sign in', 'Se connecter', 'Entrar', 'Accedi'],
   'Iniciar sesión con Google': ['Sign in with Google', 'Se connecter avec Google', 'Entrar com o Google', 'Accedi con Google'],
-  'Recupera tus grupos compartidos.': [
-    'Access your shared groups.',
-    'Retrouvez vos groupes partagés.',
-    'Recupere seus grupos compartilhados.',
-    'Recupera i tuoi gruppi condivisi.'
-  ],
-  'Vuelve a entrar con {email}.': ['Sign in again with {email}.', 'Reconnectez-vous avec {email}.', 'Entre novamente com {email}.', 'Accedi di nuovo con {email}.'],
   'Recuperar sesión': ['Restore session', 'Rétablir la session', 'Recuperar sessão', 'Ripristina sessione'],
   'Continuar como invitado': ['Continue as guest', 'Continuer en tant qu’invité', 'Continuar como visitante', 'Continua come ospite'],
   'No pudimos comprobar tu sesión. Revisa tu conexión.': [

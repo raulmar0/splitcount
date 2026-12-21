@@ -152,7 +152,7 @@ export async function startSession(credential, signal) {
     // credential in memory, but only until Google's own expiry.
     if (error.code === 'auth_required' && !paired) return { credential, verified: google };
     void revokeSession(sessionId);
-    if (error.code === 'auth_required') throw new Error('No se pudo guardar la sesión. Prueba con Google aquí.');
+    if (error.code === 'auth_required') throw new Error('No se pudo guardar la sesión. Permite las cookies y vuelve a intentarlo.');
     throw error;
   }
 }
