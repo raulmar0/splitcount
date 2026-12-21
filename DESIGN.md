@@ -27,7 +27,7 @@ Signed balances pair a plus sign with the mint accent for money to receive and a
 
 ## Phone layout and navigation
 
-The base stylesheet targets 320–430px phones with 16px page gutters. The sticky home header holds Splitcount and **Ajustes**. Inside a group the header holds Back, a tappable group title and Share. A fixed bottom bar keeps the primary action above the safe area.
+The base stylesheet targets 320–430px phones with 16px page gutters. The sticky home header pairs the symbol and **Tus grupos** with a shortcut to **Ajustes**. Below the title, **Crear grupo** stands out on the right and **Unirme con enlace** sits on the left. Inside a group the header holds Back, a tappable group title and Share. A fixed bottom bar keeps the primary action above the safe area.
 
 **Tus grupos** uses a single list with a member count, currency and local/shared status below the group name. Each personal balance aligns to the right. A left swipe or long press reveals archive and delete actions. **Ajustes** shows current values in rows that expand one at a time. **Moneda** switches the display between MXN, USD and EUR while preserving each group's original currency.
 
@@ -45,7 +45,7 @@ Forms use native modal dialogs. On phones they occupy the viewport; the dialog i
 
 ## Type and shape
 
-Manrope carries the interface. The base scale is 12px metadata, 14px body and labels, 16px section titles and form inputs, 17px group titles, 20px personal balance and 26px home title. Money and changing counts use tabular figures. Text uses sentence case with slight negative tracking on titles and money.
+Manrope carries the interface. The base scale is 12px metadata, 14px body and labels, 16px section titles and form inputs, 17px group titles, 20px personal balance and 24px home title. Money and changing counts use tabular figures. Text uses sentence case with slight negative tracking on titles and money.
 
 Panels use 10px corners and controls use 6px corners. Circles identify people. Resting panels have no shadows; dropdowns, dialogs and notices use one soft floating-shadow token.
 

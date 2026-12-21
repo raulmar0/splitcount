@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CircleUserRound, Coins, Database, Download, FileJson, HelpCircle, House, Info, Languages, Link2, Moon, Pizza, Plane, Plus, RefreshCw, ShieldCheck, Sun, SunMoon, Trash2, Upload, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CircleUserRound, Coins, Database, Download, FileJson, HelpCircle, House, Info, Languages, Moon, Pizza, Plane, Plus, RefreshCw, ShieldCheck, Sun, SunMoon, Trash2, Upload, Users, X } from 'lucide-react';
 import { calculateBalances } from './domain.js';
 import { groupMoney, parseRate } from './currency.js';
 import { selfMemberId } from './groups.js';
@@ -127,19 +127,17 @@ export function GroupList({ groups, preference, onOpen, onArchive, onDelete, rev
   })}</div>;
 }
 
-export function HomeScreen({ groups, archived, preference, onOpen, onCreate, onAdd, onArchive, onDelete, onPaste }) {
+export function HomeScreen({ groups, archived, preference, onOpen, onAdd, onArchive, onDelete }) {
   const [revealed, setRevealed] = useState(null);
   const list = { preference, onOpen: item => onOpen(item.id), onArchive, onDelete, revealed, setRevealed };
-  return <section className="mobile-home"><div className="home-heading"><h1>{t('Tus grupos')}</h1>
-    {!!(groups.length || archived.length) && <button className="text-button" onClick={onCreate}><Plus size={18} />{t('Nuevo grupo')}</button>}</div>
+  return <section className="mobile-home">
     {groups.length || archived.length ? <><GroupList groups={groups} {...list} />
       {!!archived.length && <details className="archived-groups">
         <summary onClick={() => setRevealed(null)}><Archive size={17} />{t('Archivados')} ({archived.length})<ChevronDown size={17} /></summary>
         <GroupList groups={archived} {...list} />
       </details>}
-      {!!groups.length && <footer className="action-bar"><button className="button primary" onClick={onAdd}><Plus size={20} />{t('Añadir gasto')}</button></footer>}
-    </> : <div className="home-empty"><Users size={32} /><h2>{t("Un grupo para cada plan")}</h2><p>{t("Añade a quienes participan y registra el primer gasto.")}</p><button className="button primary" onClick={onCreate}><Plus size={18} />{t("Crear grupo")}</button></div>}
-    <button className="text-button open-invite" onClick={onPaste}><Link2 size={18} />{t('Abrir enlace de grupo')}</button>
+      {!!groups.length && <footer className="action-bar"><button className="button primary" onClick={onAdd}><Plus size={18} />{t('Añadir gasto')}</button></footer>}
+    </> : <div className="home-empty"><Users size={32} /><h2>{t("Un grupo para cada plan")}</h2><p>{t("Añade a quienes participan y registra el primer gasto.")}</p></div>}
   </section>;
 }
 

@@ -34,6 +34,7 @@ La web y la app instalada buscan actualizaciones al abrir, al volver, al recuper
 
 ## Cómo funciona
 
+- En **Tus grupos**, toca **Crear grupo** arriba a la derecha. Para abrir **Ajustes** en el teléfono, toca tus iniciales o el engrane si no has iniciado sesión.
 - En **Tus grupos**, desliza una fila a la izquierda o mantenla presionada para ver **Archivar** y **Eliminar**. Con el teclado, usa la flecha izquierda y luego Tab. Archivar lo oculta en este navegador sin liberar cupo. En **Archivados** puedes desarchivarlo. Eliminar pide confirmación y, si el grupo es compartido, solo te quita de la lista de acceso de tu cuenta o dispositivo.
 - Pulsa **Añadir gasto** para elegir un grupo o usa el botón dentro del grupo. Indica importe, concepto, quién pagó y cómo repartirlo. Splitcount recuerda el último pagador que usaste en ese grupo y puedes cambiarlo en cada gasto. **Más detalles** permite cambiar fecha y categoría o agregar una nota.
 - En **Gastos**, toca la lupa para buscar, filtrar y ordenar. Toca un gasto para abrir su detalle, leer la nota, editarlo o eliminarlo. Tu saldo se mantiene sobre las pestañas al cambiar entre **Gastos** y **Saldos**. Toca el nombre del grupo para cambiar integrantes y exportar el CSV.
@@ -49,7 +50,7 @@ Toca **Compartir** en el grupo o elige **Crear e invitar** al crearlo. Si es loc
 
 Al abrir una invitación puedes consultar saldos y anotar gastos de cualquier integrante sin elegir quién eres. Abrir el enlace no ocupa cupo ni cambia tu lista. Toca **Añadir a mi cuenta** para iniciar sesión y guardar el grupo. Si tu cuenta espera aprobación, toca **Comprobar aprobación** cuando tengas acceso. También puedes elegir **Solo en este dispositivo** y añadirlo a tu cuenta más tarde. Para ver tu saldo personal, toca el nombre del grupo guardado y elige **Ver mi saldo**.
 
-El sistema decide si abre la invitación en la app instalada o en el navegador. Si se abre en el navegador, guárdala en tu cuenta y usa la misma cuenta en la app. También puedes copiar el enlace completo y pegarlo en **Tus grupos → Abrir enlace de grupo**.
+El sistema decide si abre la invitación en la app instalada o en el navegador. Si se abre en el navegador, guárdala en tu cuenta y usa la misma cuenta en la app. También puedes copiar el enlace completo y pegarlo en **Tus grupos → Unirme con enlace**.
 
 **Cualquier persona que tenga el enlace puede ver y editar ese grupo.** La clave está en el fragmento de la URL y se envía a la API en `Authorization`; el registro del grupo almacena solo su hash. El acceso con Google no cambia este permiso y no hay un directorio público. El directorio privado de tu cuenta conserva la clave para recuperar el grupo en otro dispositivo. Sin cuenta, salir quita el grupo de ese dispositivo; con cuenta, lo quita de todos tus dispositivos. Los demás conservan su acceso.
 

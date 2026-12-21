@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, ArrowRight, Plus, Search, X, CheckCheck, Upload, Settings2, LayoutGrid, HelpCircle, Utensils, Car, BedDouble, ShoppingBag, Sparkles, ReceiptText, Trash2, Pencil, ShieldCheck, CircleCheck, Share2, CloudOff, ArrowLeft, Filter, Settings } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, Plus, Search, X, CheckCheck, Upload, Settings2, LayoutGrid, HelpCircle, Utensils, Car, BedDouble, ShoppingBag, Sparkles, ReceiptText, Trash2, Pencil, ShieldCheck, CircleCheck, Share2, CloudOff, ArrowLeft, Filter, Settings, Link2 } from 'lucide-react';
 import { MAX_AMOUNT, calculateBalances, formatMoney, parseMoney, validateState, isDate } from './domain.js';
 import { convertExpense, groupMoney, loadCurrency, saveCurrency } from './currency.js';
 import { selfMemberId } from './groups.js';
@@ -317,11 +317,16 @@ function Workspace({ auth, pwa, saveIntent }) {
   const openAccount = () => showSettings('account');
   const openSignIn = () => setModal({ type: 'signIn', saveInvite: !!saveIntent.current });
   const accountName = user?.name?.trim() || user?.email;
-  const accountLabel = useMemo(() => {
-    if (!accountName) return;
-    const shortName = accountName.split(/\s+/, 2).join(' ');
-    const cutoff = [...new Intl.Segmenter().segment(shortName)][25];
-    return cutoff ? `${shortName.slice(0, cutoff.index).trimEnd()}...` : shortName;
+  const { accountLabel, initials } = useMemo(() => {
+    if (!accountName) return {};
+    const words = accountName.split(/\s+/, 2);
+    const shortName = words.join(' ');
+    const segmenter = new Intl.Segmenter();
+    const cutoff = [...segmenter.segment(shortName)][25];
+    return {
+      accountLabel: cutoff ? `${shortName.slice(0, cutoff.index).trimEnd()}...` : shortName,
+      initials: words.map(word => segmenter.segment(word).containing(0).segment).join('').toUpperCase(),
+    };
   }, [accountName]);
   const accountStatus = <button className="account-status" onClick={user ? openAccount : openSignIn} aria-label={accountName}
     title={user ? t('Ajustes') : t('Iniciar sesión con Google')} aria-haspopup={user ? undefined : 'dialog'}>
@@ -356,9 +361,16 @@ function Workspace({ auth, pwa, saveIntent }) {
           <h1>{t('Ajustes')}</h1>
           <button className="icon-button" aria-label={t('Volver')} onClick={goBack}><X size={20} /></button>
         </> : <>
-          <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" width="26" height="26" />Splitcount</span>
-          <div className="home-account">{accountStatus}
-            <button className="icon-button" onClick={openSettings} aria-label={t('Ajustes')}><Settings size={20} /></button>
+          <h1 className="home-title"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" />{t('Tus grupos')}</h1>
+          <div className="home-account">
+            {!user && accountStatus}
+            <button className="icon-button" onClick={openSettings} aria-label={t('Ajustes')} title={accountName}>
+              {initials ? <span className="avatar">{initials}</span> : <Settings size={20} />}
+            </button>
+          </div>
+          <div className="home-actions">
+            <button className="text-button" onClick={() => setModal({ type: 'pasteInvite' })}><Link2 size={16} />{t('Unirme con enlace')}</button>
+            <button className="button create-group" onClick={() => setModal({ type: 'group' })}><Plus size={17} />{t('Crear grupo')}</button>
           </div>
         </>}
       </header>
@@ -370,8 +382,7 @@ function Workspace({ auth, pwa, saveIntent }) {
         {accountId && auth.session && accountSync.error && screen !== 'settings' && <div className="sync-error-banner" role="status">{t(accountSync.error)}<button onClick={() => { void accountSync.refresh(); }}>{t("Reintentar")}</button></div>}
         {accountId && accountSync.status === 'pending' && screen === 'groups' && <p className="account-loading" role="status">{t("Recuperando tus grupos de la cuenta…")}</p>}
         {storageError && <div className="storage-warning" role="alert">{t("No se pudieron guardar los cambios en este navegador. Descarga un respaldo antes de salir.")}<button onClick={exportJSON}>{t("Descargar respaldo")}</button></div>}
-        {screen === 'groups' ? <HomeScreen groups={activeGroups} archived={state.groups.filter(item => item._archived)} preference={preference} onOpen={selectGroup} onCreate={() => setModal({ type: 'group' })} onAdd={addExpense}
-          onPaste={() => setModal({ type: 'pasteInvite' })}
+        {screen === 'groups' ? <HomeScreen groups={activeGroups} archived={state.groups.filter(item => item._archived)} preference={preference} onOpen={selectGroup} onAdd={addExpense}
           onArchive={toggleArchive} onDelete={group => setModal({ type: 'deleteGroup', group })} />
           : screen === 'settings' ? <SettingsScreen section={settingsSection} onSection={setSettingsSection} pwa={pwa} theme={theme} onTheme={setTheme} preference={preference} onCurrency={next => {
             setPreference(next);

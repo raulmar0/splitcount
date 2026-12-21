@@ -79,6 +79,9 @@
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 76px; }
+@media (max-width: 1099px) {
+  html:has(.topbar-groups) { scroll-padding-top: 120px; }
+}
 body { margin: 0; min-width: 320px; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -147,7 +150,7 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
   border-bottom: 1px solid var(--border);
   background: var(--ground);
 }
-.topbar-groups { border-bottom: 0; }
+.topbar-groups { flex-wrap: wrap; row-gap: 6px; padding-block: 8px; }
 .home-account { display: flex; align-items: center; min-width: 0; }
 .account-status { min-width: 0; margin-right: 6px; padding: 0; line-height: 1.35; font-weight: 650; letter-spacing: -.015em; text-align: right; overflow-wrap: anywhere; }
 .account-status:hover { color: var(--accent); }
@@ -157,6 +160,9 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .topbar .icon-button:first-child { margin-left: -10px; }
 .topbar .icon-button:last-child, .panel-tabs .icon-button, .ledger-heading .icon-button { margin-right: -10px; }
 .topbar .icon-button, .panel-tabs .icon-button, .ledger-heading .icon-button { color: var(--text); }
+.topbar .home-title { display: flex; align-items: center; gap: 8px; font-size: 24px; letter-spacing: -.035em; }
+.home-title .brand-image { width: 28px; height: 28px; }
+.home-account .icon-button:only-child { margin: 0 -4px 0 0; padding: 4px; border-radius: 50%; }
 .group-heading { display: block; width: 100%; padding: 0; text-align: left; letter-spacing: inherit; overflow-wrap: anywhere; }
 .group-heading:hover { color: var(--accent); }
 .group-heading small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
@@ -211,12 +217,30 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .action-bar > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .action-bar small, .ledger-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
 .action-bar strong { font-size: 15px; letter-spacing: -.025em; }
-.mobile-home .action-bar .button { font-size: 16px; border-radius: 12px; }
-.home-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 49px; }
-.home-heading h1 { font-size: 26px; font-weight: 750; letter-spacing: -.035em; }
-.home-heading .text-button, .ledger-heading .text-button, .settings-section .text-button { color: var(--accent); font-weight: 650; }
+.home-actions { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.home-actions .text-button { color: var(--muted); font-size: 13px; font-weight: 550; }
+.mobile-home .action-bar { min-height: 0; padding-block: 8px calc(10px + env(safe-area-inset-bottom, 0px)); }
+/* Transparent edges keep the full 44px tap target around the slimmer fills. */
+.button.create-group, .mobile-home .action-bar .button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-width: 3px 0;
+  border-radius: 11px;
+  background-clip: padding-box;
+}
+.button.create-group {
+  flex: 1;
+  max-width: 230px;
+  border-block-width: 4px;
+  color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 14%, var(--ground));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  font-weight: 700;
+}
+.button.create-group:hover { background-color: color-mix(in srgb, var(--accent) 22%, var(--ground)); }
+.ledger-heading .text-button, .settings-section .text-button { color: var(--accent); font-weight: 650; }
 .group-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 19px 0; text-align: left; overflow-wrap: anywhere; }
-.group-card + .group-card, .group-row + .group-row, .archived-groups { border-top: 1px solid var(--border); }
+.group-card + .group-card, .group-row + .group-row, .group-cards:not(:empty) + .archived-groups { border-top: 1px solid var(--border); }
 .group-row { --actions-width: 160px; display: flex; align-items: center; position: relative; overflow: clip; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
 .group-row button { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
 .group-row .group-card { min-width: 0; flex: 1; }
@@ -244,13 +268,15 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .group-card-balance { text-align: right; max-width: 48%; }
 .group-card-balance strong { font-size: 17px; letter-spacing: -.025em; }
 @media (max-width: 359px) {
-  .topbar-groups .mobile-brand { font-size: 19px; }
+  .topbar .home-title { font-size: 20px; gap: 5px; }
+  .home-actions { gap: 8px; }
+  .home-actions .text-button { font-size: 12px; gap: 5px; }
+  .button.create-group { padding-inline: 6px; gap: 5px; font-size: 13px; }
   .group-card { gap: 9px; }
   .group-card-mark { width: 36px; height: 36px; }
   .group-row .group-card-mark { margin-left: calc(-45px * var(--reveal)); }
   .group-row:is(.revealed, .dragging) .group-card-main small { display: none; }
   .group-card strong { font-size: 15px; }
-  .home-heading h1 { font-size: 23px; }
   .action-bar .button { padding-inline: 8px; font-size: 14px; }
 }
 .home-empty { display: flex; align-items: flex-start; flex-direction: column; gap: 16px; padding: 28px 0; }
@@ -477,7 +503,6 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
 .share-intro { color: var(--muted); font-size: 14px; line-height: 1.7; }
 .share-form, .share-identity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .share-form .button { min-height: 48px; border-radius: 10px; white-space: normal; }
-.open-invite { margin-block: 12px; color: var(--accent); }
 .invitation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 8px 14px; margin-bottom: 12px; border-radius: 12px; background: var(--surface); }
 .add-invitation { display: flex; flex: 1 1 175px; min-width: 0; align-items: center; gap: 9px; min-height: 48px; color: var(--accent); text-align: left; font-weight: 650; }
 .add-invitation svg { flex-shrink: 0; }
@@ -521,8 +546,10 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
   .storage-warning button, .sync-error-banner button { display: inline-flex; margin-left: 10px; }
 }
 @media (min-width: 1100px) {
-  .topbar-groups { display: none; }
-  .mobile-home { padding-top: 24px; }
+  .topbar-groups { padding-block: 18px 12px; }
+  .home-account, .home-title .brand-image { display: none; }
+  .home-actions { flex-basis: auto; gap: 24px; }
+  .button.create-group { flex: none; padding-inline: 24px; }
   .action-bar { left: var(--sidebar-width); justify-content: space-between; }
   .action-bar .button { max-width: 300px; margin-left: auto; }
   .action-bar .button:only-child { margin-inline: auto; }

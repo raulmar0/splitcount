@@ -995,11 +995,11 @@ export default {
     "Este navegador não pode atualizar o app.",
     "Questo browser non può aggiornare l’app."
   ],
-  "Nuevo grupo": [
-    "New group",
-    "Nouveau groupe",
-    "Novo grupo",
-    "Nuovo gruppo"
+  "Unirme con enlace": [
+    "Join via link",
+    "Rejoindre par lien",
+    "Entrar com link",
+    "Entra con link"
   ],
   " · Ejemplo": [
     " · Example",
