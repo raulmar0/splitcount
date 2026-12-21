@@ -103,8 +103,6 @@ h2 { font-size: 20px; font-weight: 600; line-height: 1.35; letter-spacing: -.02e
 h3 { font-size: 16px; font-weight: 600; line-height: 1.5; }
 ::selection { background: var(--selection); color: var(--selection-ink); }
 .muted { color: var(--muted); }
-.google-signin { margin-top: 16px; min-height: 44px; }
-.google-signin > p { color: var(--muted); padding: 10px 0; }
 .google-account .form-error { margin: 12px 0; }
 .account-profile { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; }
 .account-profile > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
@@ -571,26 +569,33 @@ form :is(input:not([type='checkbox']), textarea):focus:not([aria-invalid='true']
 .admin-push h3 { margin-bottom: 8px; font-size: 16px; }
 .admin-push .account-actions { margin-top: 16px; }
 
-/* Keep Google's cross-origin control at its native colour scheme. The parent
-   application themes the surrounding loading and error states. */
-.google-signin { width: 100%; max-width: 400px; min-height: 44px; }
 .modal.compact-dialog { width: calc(100% - 32px); max-width: 440px; min-height: 0; max-height: calc(100dvh - 32px); margin: auto; padding: 20px 20px 24px; border-radius: 16px; }
 .compact-dialog .modal-head { position: static; margin: 0 -10px 16px 0; padding: 0; border: 0; }
 .compact-dialog .modal-head h2 { font-size: 19px; font-weight: 750; }
 .compact-dialog .modal-head p { overflow-wrap: anywhere; }
 .compact-dialog .form-error { margin: 12px 0; }
+
+/* Match the app handoff to Google's native control, capped at 400px by GIS. */
+.sign-in-dialog .modal-head { align-items: center; margin-top: -6px; }
+.sign-in-dialog .modal-head > div { padding-top: 0; }
+.sign-in-dialog .icon-button:focus-visible { border-radius: 50%; outline-offset: -5px; }
+.google-signin, .pairing { width: min(100%, 400px); min-width: 0; min-height: 44px; margin-inline: auto; }
+.session-renewal > :is(.google-signin, .pairing), .account-verified + :is(.google-signin, .pairing) { margin-block: 16px; }
 .google-signin[hidden], .google-signin-button[hidden] { display: none; }
-.google-signin-button { min-height: 44px; color-scheme: normal; }
+.google-signin-button { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); min-height: 44px; color-scheme: normal; }
 .google-signin-button iframe { display: block; color-scheme: normal; }
-.google-signin > .google-signin-status { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-control); background: var(--raised); color: var(--muted); font-size: 14px; }
+.google-signin > .google-signin-status { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: none; min-height: 44px; padding: 10px 14px; border-radius: 24px; background: var(--raised); color: var(--muted); font-size: 14px; }
 .google-signin-status > svg { animation: control-spin 1s linear infinite; }
-.pairing { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 400px; min-height: 44px; gap: 6px; }
-.google-continue { background: white; color: #1f1f1f; border-color: #747775; text-decoration: none; white-space: normal; }
+.pairing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.google-continue { display: grid; grid-template-columns: 18px minmax(0, 1fr); width: 100%; padding-inline: 12px; border: 1px solid #dadce0; border-radius: 24px; background: white; color: #3c4043; font-weight: 500; text-decoration: none; text-align: center; white-space: normal; }
 .google-continue:hover { background: #f2f2f2; }
-.google-account > .google-signin:first-child { margin-top: 0; }
 .pairing .form-stack { gap: 10px; }
-.pairing .text-button { justify-self: center; color: var(--accent); }
-.browser-pairing { width: min(100%, 430px); margin-inline: auto; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.pairing .primary:disabled { background: var(--raised); color: var(--muted); opacity: 1; }
+.pairing input { text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .3em; }
+.pairing-options { display: flex; justify-content: space-around; gap: 0 12px; flex-wrap: wrap; }
+.pairing .text-button { justify-self: center; color: var(--accent); text-decoration: none; }
+.browser-pairing { position: relative; width: min(100%, 448px); margin-inline: auto; padding-block: calc(64px + env(safe-area-inset-top)) calc(64px + env(safe-area-inset-bottom)); grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.pairing-back { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 20px; color: var(--accent); }
 .pair-code { padding: 12px 22px; border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: .14em; user-select: all; }
 
 /* Motion marks an action: sheets open, optional fields appear, and changes

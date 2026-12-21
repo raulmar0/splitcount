@@ -79,7 +79,9 @@ Si eliges **Ahora no**, puedes volver a **Ajustes → Cuenta → Añadir grupos 
 
 Mientras Splitcount está visible, consulta la lista de grupos de la cuenta cada 15 segundos y el grupo activo cada tres segundos. Las consultas periódicas se pausan al ocultar la app y se reanudan en cuanto vuelves. También se actualizan los datos al entrar o recuperar la conexión. Si tienes un formulario abierto, la lista espera a que lo cierres para conservar tu borrador. Las modificaciones independientes se combinan y los conflictos se muestran.
 
-Toca **Sin sesión → Continuar con Google**. Si usas la app instalada, elige tu cuenta en el navegador y escribe en la app el código de seis dígitos. El código vence a los cinco minutos y solo funciona en la ventana que inició el proceso.
+Toca **Sin sesión → Continuar con Google**. En el iPhone, la app instalada intenta abrir Safari. Si tienes tus cuentas en Chrome, toca **Abrir en Chrome**. Vuelve a Splitcount e introduce el código de seis dígitos. Vence a los cinco minutos y solo funciona en la ventana que inició el proceso.
+
+Si iOS no abre el navegador, toca **Entrar aquí**. Si la pantalla de acceso se abre en la misma ventana de la app, Splitcount te permite entrar sin código o cerrar el diálogo para volver al grupo. Las cuentas que muestra Google dependen de las sesiones del navegador elegido.
 
 Splitcount puede recordar tu sesión hasta **30 días** en ese navegador. Al abrir la app, el servidor comprueba la sesión antes de mostrar tus grupos. Si falla la conexión, puedes reintentar o continuar como invitado y recuperar la sesión desde Ajustes. Si el navegador bloquea la cookie o el almacenamiento, Ajustes te avisará que tendrás que volver a entrar al recargar.
 

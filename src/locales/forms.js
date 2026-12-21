@@ -54,6 +54,8 @@ export default {
   'La vista previa incluye el nombre del grupo y sus integrantes.': ['The preview includes the group name and its members.', 'L’aperçu inclut le nom du groupe et ses membres.', 'A prévia inclui o nome do grupo e seus integrantes.', 'L’anteprima include il nome del gruppo e i suoi membri.'],
   'El enlace funciona sin la vista previa del grupo.': ['The link works without the group preview.', 'Le lien fonctionne sans l’aperçu du groupe.', 'O link funciona sem a prévia do grupo.', 'Il link funziona senza l’anteprima del gruppo.'],
   'Continuar con Google': ['Continue with Google', 'Continuer avec Google', 'Continuar com o Google', 'Continua con Google'],
+  'Abrir en Chrome': ['Open in Chrome', 'Ouvrir dans Chrome', 'Abrir no Chrome', 'Apri in Chrome'],
+  'Entrar aquí': ['Sign in here', 'Se connecter ici', 'Entrar aqui', 'Accedi qui'],
   'Volver a abrir Google': ['Reopen Google', 'Rouvrir Google', 'Reabrir o Google', 'Riapri Google'],
   'Código de 6 dígitos': ['6-digit code', 'Code à 6 chiffres', 'Código de 6 dígitos', 'Codice a 6 cifre'],
   'Código incorrecto o vencido. Compruébalo o pide otro en el navegador.': ['Incorrect or expired code. Check it or request another in your browser.', 'Code incorrect ou expiré. Vérifiez-le ou demandez-en un autre dans le navigateur.', 'Código incorreto ou expirado. Confira ou peça outro no navegador.', 'Codice errato o scaduto. Verificalo o richiedine un altro nel browser.'],

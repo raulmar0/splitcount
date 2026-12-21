@@ -2,12 +2,13 @@ import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import Renderer from 'react-test-renderer';
-import { loadGoogleIdentity, SESSION_KEY, verifyGoogleCredential } from '../src/google-auth.js';
+import { browserSignInUrl, loadGoogleIdentity, SESSION_KEY, verifyGoogleCredential } from '../src/google-auth.js';
+import { browserLinks, forgetPairing, rememberPairing, signInRoute } from '../src/sign-in-flow.js';
 import useGoogleAuth from '../src/useGoogleAuth.js';
 import { GOOGLE_CLIENT_ID } from '../src/google-config.js';
 
 const { act } = Renderer;
-const globals = ['fetch', 'google', 'document', 'window', 'location', 'addEventListener', 'removeEventListener', 'IS_REACT_ACT_ENVIRONMENT', 'localStorage', 'sessionStorage'];
+const globals = ['fetch', 'google', 'document', 'window', 'location', 'history', 'addEventListener', 'removeEventListener', 'IS_REACT_ACT_ENVIRONMENT', 'localStorage', 'sessionStorage'];
 const originals = new Map(globals.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 const originalConsoleError = console.error;
 const originalNow = Date.now;
@@ -30,6 +31,65 @@ afterEach(async () => {
   }
   console.error = originalConsoleError;
   Date.now = originalNow;
+});
+
+function pairingTab() {
+  const hash = `#grupo=${crypto.randomUUID()}.${'x'.repeat(43)}`;
+  globalThis.location = new URL(`https://splitcount.example/app/?i=preview${hash}`);
+  globalThis.history = { replaceState(state, _, path) { this.state = state; globalThis.location = new URL(path, location); } };
+  const tab = new Map();
+  globalThis.sessionStorage = { getItem: key => tab.get(key) ?? null, setItem: (k, v) => tab.set(k, v), removeItem: key => tab.delete(key) };
+  return { verifier: crypto.randomUUID(), until: Date.now() + 600000, hash, saveInvite: true, route: { screen: 'groups', depth: 0 } };
+}
+
+test('iOS hands off only the public challenge to Safari or Chrome, not a same-scope new tab', async () => {
+  const { verifier } = pairingTab();
+  const url = await browserSignInUrl(verifier);
+  assert.match(url, /^https:\/\/splitcount\.example\/app\/\?conectar=1#[0-9a-f]{64}$/);
+  const links = browserLinks(url, 'ios');
+  assert.equal(links.target, undefined);
+  assert.equal(links.primary, 'x-safari-' + url);
+  assert.equal(links.chrome, 'googlechromes:' + url.slice(6));
+  assert.deepEqual(browserLinks(url, 'android'), { primary: url, target: '_blank' });
+});
+
+test('a handoff captured in the original tab restores the invitation for direct sign-in, never a code', async () => {
+  for (const installed of [true, false]) {
+    const pair = pairingTab();
+    rememberPairing(pair);
+    globalThis.location = new URL(await browserSignInUrl(pair.verifier));
+    assert.deepEqual(await signInRoute(installed), { resume: { direct: true, saveInvite: true } });
+    assert.equal(location.href, 'https://splitcount.example/app/' + pair.hash);
+    assert.deepEqual(history.state.buenpar, pair.route);
+    assert.deepEqual(await signInRoute(true), {}, 'the same request is not replayed on the next load');
+  }
+});
+
+test('only a separate browser issues a code; a foreign or expired challenge never restores a private invitation', async () => {
+  for (const expired of [true, false]) {
+    const pair = pairingTab();
+    if (expired) pair.until = Date.now() - 1;
+    rememberPairing(pair);
+    globalThis.location = new URL(await browserSignInUrl(expired ? pair.verifier : crypto.randomUUID()));
+    assert.deepEqual(await signInRoute(false), { challenge: location.hash.slice(1) });
+    rememberPairing(pair);
+    assert.deepEqual(await signInRoute(true), {});
+    assert.equal(location.href, 'https://splitcount.example/app/');
+  }
+});
+
+test('app reload can resume code entry only for the original link and until dismissal', async () => {
+  const pair = pairingTab();
+  rememberPairing(pair);
+  assert.deepEqual(await signInRoute(true), { resume: pair });
+  rememberPairing(pair);
+  forgetPairing();
+  assert.deepEqual(await signInRoute(true), {});
+  rememberPairing(pair);
+  location.hash = pair.hash.replace(/x$/, 'y');
+  assert.deepEqual(await signInRoute(true), {});
+  location.hash = pair.hash;
+  assert.deepEqual(await signInRoute(true), {});
 });
 
 test('sends credentials only in Authorization and trusts only the server profile', async () => {

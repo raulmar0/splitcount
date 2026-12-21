@@ -24,7 +24,7 @@ export default function Modal({ title, subtitle, children, onClose, wide = false
   }, []);
   return <dialog ref={ref} aria-label={title} data-close-disabled={closeDisabled} className={`modal ${wide ? 'modal-wide' : ''} ${className}`} onClick={e => { if (!closeDisabled && e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose(); } }}>
     <div className="modal-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button className="icon-button" onClick={onClose} disabled={closeDisabled} aria-label={t("Cerrar ventana")}><X size={21} /></button></div>
-    {showRenewal && auth?.account && workspaceAccess(auth).accountId && !auth.session && <div className="session-renewal"><p>{t('Vuelve a entrar con {email} para sincronizar los grupos compartidos. Tu formulario se conserva.', { email: auth.account.email })}</p><GoogleSignIn auth={auth} theme={document.documentElement.dataset.theme} /></div>}
+    {showRenewal && auth?.account && workspaceAccess(auth).accountId && !auth.session && <div className="session-renewal"><p>{t('Vuelve a entrar con {email} para sincronizar los grupos compartidos. Tu formulario se conserva.', { email: auth.account.email })}</p><GoogleSignIn auth={auth} /></div>}
     {children}
   </dialog>;
 }

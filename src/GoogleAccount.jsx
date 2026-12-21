@@ -4,7 +4,7 @@ import { Cloud, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { sharedGroupLimit } from './group-limits.js';
 import GoogleSignIn from './GoogleSignIn.jsx';
 
-export default function GoogleAccount({ auth, theme, accountSync, count = 0, sharedCount = 0, onAddLocal }) {
+export default function GoogleAccount({ auth, accountSync, count = 0, sharedCount = 0, onAddLocal }) {
   const { t } = useI18n();
   const [checking, setChecking] = useState(false), [error, setError] = useState('');
   const approved = auth.access?.status === 'approved';
@@ -23,7 +23,7 @@ export default function GoogleAccount({ auth, theme, accountSync, count = 0, sha
       </div> : <>
         <p>{auth.access?.status === 'rejected' ? t("El administrador no ha autorizado la sincronización de esta cuenta. Puedes crear y usar grupos locales sin límite.") : t("Tu solicitud ya está enviada. Mientras esperas aprobación puedes usar grupos locales ilimitados y 1 grupo compartido, igual que en modo invitado. Al aprobarte tendrás hasta 6 compartidos en tu cuenta.")}</p>
         <button className="button secondary" disabled={checking} onClick={checkApproval}><RefreshCw size={17} />{checking ? t("Consultando…") : t("Comprobar aprobación")}</button>
-      </> : <GoogleSignIn auth={auth} theme={theme} />}
+      </> : <GoogleSignIn auth={auth} />}
       {(error || accountSync.error) && <p className="form-error" role="alert">{t(error || accountSync.error)}</p>}
       <button className="button secondary" onClick={() => auth.signOut()}><LogOut size={17} />{t("Cerrar sesión")}</button>
       {auth.session && <p className="settings-note">{auth.remembered ? t('La sesión se mantiene hasta 30 días en este dispositivo.') : t('Este navegador no pudo recordar tu sesión. Tendrás que volver a entrar al recargar.')}</p>}
@@ -31,7 +31,7 @@ export default function GoogleAccount({ auth, theme, accountSync, count = 0, sha
       <p className="settings-note">{auth.access?.status === 'pending' ? t("Tus grupos siguen en el espacio invitado de este navegador, también al cerrar sesión. Al aprobarte podrás incorporarlos a tu cuenta desde Ajustes; sus originales se conservan.") : t("Tus grupos compartidos se recuperan al entrar con esta cuenta en otro dispositivo. Los locales permanecen en este navegador. Cerrar sesión limpia la copia de los compartidos y conserva los locales para cuando vuelvas a entrar.")}</p>
     </> : <>
       {auth.restore === 'guest' && <button className="text-button" onClick={auth.retryRestore}>{t('Recuperar sesión')}</button>}
-      <GoogleSignIn auth={auth} theme={theme} />
+      <GoogleSignIn auth={auth} />
     </>}
   </div>;
 }

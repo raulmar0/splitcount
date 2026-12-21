@@ -12,7 +12,7 @@ import { moneyInput, todayInMonterrey } from './expense-draft.js';
 import useAppNavigation from './useAppNavigation.js';
 import { GroupList, HomeScreen, PwaBanner, SettingsScreen } from './Screens.jsx';
 import { ShareDialog, IdentityDialog, JoinDialog, InvitationBar, PasteInviteDialog } from './Sharing.jsx';
-import { buildInviteLink } from './sync.js';
+import { buildInviteLink, parseInvite } from './sync.js';
 import { loadTheme, saveTheme } from './themes.js';
 import useGroupSync from './useGroupSync.js';
 import useGoogleAuth from './useGoogleAuth.js';
@@ -106,19 +106,29 @@ function EmptyState({ filtered }) {
   </div>;
 }
 
-export default function App() {
+function SignInDialog({ auth, onClose, resume, saveInvite }) {
+  return <Modal className="compact-dialog sign-in-dialog" title={t('Iniciar sesión')} onClose={onClose} closeDisabled={auth.busy} showRenewal={false}>
+    <GoogleSignIn auth={auth} resume={resume} saveInvite={saveInvite} />
+  </Modal>;
+}
+
+export default function App({ resume: initialSignIn }) {
   const pwa = usePwa();
   const auth = useGoogleAuth();
   // An explicit save survives the guest → account workspace change, never a new link.
-  const saveIntent = useRef(null);
+  const [resume, setResume] = useState(() => auth.restore ? null : initialSignIn);
+  const saveIntent = useRef(resume?.saveInvite ? parseInvite(location.hash) : null);
   useEffect(() => {
-    const clear = () => { saveIntent.current = null; };
+    const clear = () => { saveIntent.current = null; setResume(null); };
     window.addEventListener('hashchange', clear);
     return () => window.removeEventListener('hashchange', clear);
   }, []);
   useEffect(() => {
-    if (!auth.account || auth.access?.status === 'rejected') saveIntent.current = null;
-  }, [auth.account, auth.access?.status]);
+    if (auth.account) setResume(null);
+    if ((!auth.account && !resume) || auth.access?.status === 'rejected') saveIntent.current = null;
+  }, [auth.account, auth.access?.status, resume]);
+  // On cold start finish sign-in before the guest workspace consumes the invitation.
+  if (resume && !auth.account) return <SignInDialog auth={auth} resume={resume} onClose={() => setResume(null)} />;
   if (auth.restore === 'checking' || auth.restore === 'unavailable') return <main className="session-check">
     <span className="mobile-brand"><img className="brand-image" src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" />Splitcount</span>
     {auth.restore === 'checking' ? <p role="status">{t('Verificando tu cuenta…')}</p> : <>
@@ -305,7 +315,7 @@ function Workspace({ auth, pwa, saveIntent }) {
 
   const openSettings = () => showSettings(null);
   const openAccount = () => showSettings('account');
-  const openSignIn = () => setModal({ type: 'signIn' });
+  const openSignIn = () => setModal({ type: 'signIn', saveInvite: !!saveIntent.current });
   const accountStatus = <button className="account-status" onClick={user ? openAccount : openSignIn}
     title={user ? t('Ajustes') : t('Iniciar sesión con Google')} aria-haspopup={user ? undefined : 'dialog'}>
     {user ? user.name || user.email : t('Sin sesión')}
@@ -406,10 +416,8 @@ function Workspace({ auth, pwa, saveIntent }) {
       history.replaceState(history.state, '', new URL(buildInviteLink(capability)).hash);
       void openInvite(capability);
     }} />}
-    {modal?.type === 'signIn' && !user && <Modal className="compact-dialog" title={t('Iniciar sesión')}
-      onClose={() => { saveIntent.current = null; setModal(null); }} closeDisabled={auth.busy} showRenewal={false}>
-      <GoogleSignIn auth={auth} theme={theme} />
-    </Modal>}
+    {modal?.type === 'signIn' && !user && <SignInDialog auth={auth} saveInvite={modal.saveInvite}
+      onClose={() => { saveIntent.current = null; setModal(null); }} />}
     {modal?.type === 'chooseGroup' && <Modal title={t('¿En qué grupo fue el gasto?')} onClose={() => setModal(null)}>
       <GroupList groups={activeGroups} preference={preference} onOpen={openExpenseFor} />
     </Modal>}

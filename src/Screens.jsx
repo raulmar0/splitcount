@@ -177,7 +177,7 @@ export function SettingsScreen({ section, onSection, theme, onTheme, preference,
   const languages = [{ value: 'system', label: t('Sistema') }, { value: 'es', label: 'Español' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }, { value: 'pt', label: 'Português' }, { value: 'it', label: 'Italiano' }];
   return <section className="settings-page">
     <SettingsSection {...menu} id="account" icon={CircleUserRound} title={t('Cuenta')} value={auth.session ? auth.account.name || auth.account.email : t('Sin sesión')}>
-      <GoogleAccount auth={auth} theme={theme} accountSync={accountSync} count={groups.length} sharedCount={sharedCount} onAddLocal={onAddLocal} />
+      <GoogleAccount auth={auth} accountSync={accountSync} count={groups.length} sharedCount={sharedCount} onAddLocal={onAddLocal} />
     </SettingsSection>
     {auth.session && auth.access?.isAdmin && <SettingsSection {...menu} id="admin" icon={ShieldCheck} title={t('Administración')}>
       <Suspense fallback={<p role="status">{t('Consultando…')}</p>}><AdminDashboard auth={auth} /></Suspense>
