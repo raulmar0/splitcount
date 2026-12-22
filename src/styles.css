@@ -306,7 +306,8 @@ main { padding: 0 var(--gutter) calc(var(--phone-nav-height) + 24px + env(safe-a
 .expense-search[inert] > div { translate: 0 -10px; opacity: 0; }
 .expense-toolbar { margin: 10px 0; }
 .expense-row, .ledger-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 0; text-align: left; min-height: 44px; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
-.expense-row { min-height: 54px; }
+/* Long lists only lay out the rows near the screen. */
+.expense-row { min-height: 54px; content-visibility: auto; contain-intrinsic-size: auto 39px; }
 .expense-row + .expense-row, .ledger-row + .ledger-row, .payment-row + .payment-row { border-top: 1px solid var(--border); }
 .expense-row time { display: flex; flex: none; flex-direction: column; width: 29px; color: var(--muted); text-align: center; font-size: 12px; line-height: 1.12; }
 .expense-row time b { font-size: 15px; color: var(--text); }
