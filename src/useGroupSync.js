@@ -3,7 +3,7 @@ import {
   SyncError, attachRemoteGroup, commitSharedGroup, createSharedGroup,
   fetchSharedGroup, isSharedMetadata, parseInvite, pollWhileVisible,
 } from './sync.js';
-import { canonicalizeGroup } from './sync-protocol.js';
+import { applyChanges, canonicalizeGroup, diffGroups } from './sync-protocol.js';
 import { validateState } from './domain.js';
 import { assertSharedGroupCapacity } from './group-limits.js';
 import { selfMemberId } from './groups.js';
@@ -200,6 +200,13 @@ export default function useGroupSync({ state, setState, onJoined, onPreview, ena
     if (!baseline) throw new SyncError('Este grupo ya no está disponible.');
     if (pendingSet.current.has(baseline.id)) throw new SyncError('Espera a que termine de guardarse el cambio anterior.');
     if (!hasSharing(baseline)) {
+      const current = stateRef.current.groups.find(group => group.id === baseline.id);
+      if (!current) throw new SyncError('Este grupo ya no está disponible.');
+      // Another tab may have saved this group while the form was open.
+      if (current !== baseline && after.id === baseline.id) after = {
+        ...current, ...applyChanges(current, diffGroups(baseline, after)),
+        ...(after._lastPaidBy && { _lastPaidBy: after._lastPaidBy }),
+      };
       if (after.id !== baseline.id || !validateState({ version: 1, activeGroupId: after.id, groups: [after] })) {
         throw new SyncError('El cambio no es válido para este grupo. Comprueba los integrantes y vuelve a intentarlo.', 'invalid_group');
       }

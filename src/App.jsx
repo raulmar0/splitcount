@@ -18,7 +18,7 @@ import useGroupSync from './useGroupSync.js';
 import useGoogleAuth from './useGoogleAuth.js';
 import GoogleSignIn from './GoogleSignIn.jsx';
 import useAccountSync from './useAccountSync.js';
-import { asGuestWorkspace, guestImportOffer, loadWorkspace, missingGuestGroups, rememberGuestOffer, saveWorkspace } from './workspace-storage.js';
+import { adoptWorkspace, asGuestWorkspace, guestImportOffer, loadWorkspace, missingGuestGroups, rememberGuestOffer, saveWorkspace, watchWorkspace } from './workspace-storage.js';
 import AuthContext from './AuthContext.js';
 import AccountImportDialog from './AccountImportDialog.jsx';
 import usePwa from './usePwa.js';
@@ -204,6 +204,10 @@ function Workspace({ auth, pwa, saveIntent }) {
   const me = group && selfMemberId(group);
   const myBalance = balances[me] || 0;
   useEffect(() => { setStorageError(!saveWorkspace(state, accountId)); }, [state, accountId]);
+  useEffect(() => {
+    // Changes that could not be stored exist only in this tab.
+    if (!storageError) return watchWorkspace(accountId, saved => setState(current => adoptWorkspace(current, saved)));
+  }, [accountId, storageError]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3800); return () => clearTimeout(t); }, [toast]);
   function clearSearch() {
     setSearchOpen(false);

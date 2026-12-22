@@ -87,6 +87,18 @@ test('local saves update one cached group and retain other groups', async () => 
   await app.close();
 });
 
+test('a local save keeps what another tab added while the form was open', async () => {
+  const before = local();
+  const app = await mount([before]);
+  const other = { ...before.expenses[0], id: 'other-tab' }, mine = { ...before.expenses[0], id: 'mine' };
+  await act(async () => latest.setState(state => ({ ...state, groups: [{ ...before, expenses: [other, ...before.expenses] }] })));
+  await act(async () => latest.saveGroup({ ...before, expenses: [mine, ...before.expenses] }, before));
+  const ids = latest.state.groups[0].expenses.map(item => item.id);
+  assert.equal(ids.length, before.expenses.length + 2);
+  assert.ok(ids.includes('other-tab') && ids.includes('mine'));
+  await app.close();
+});
+
 test('pending approval blocks shared requests with the approval reason while local edits still work', async () => {
   globalThis.fetch = () => assert.fail('pending approval cannot access the API');
   const app = await mount([local(), shared()], '', { enabled: false, disabledReason: { code: 'account_pending', message: 'Tu cuenta espera aprobación.' } });

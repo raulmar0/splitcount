@@ -1,5 +1,6 @@
-import { loadState, saveState, validateState } from './domain.js';
+import { loadState, saveState, STORAGE_KEY, validateState } from './domain.js';
 import { isAccountMetadata } from './account-sync.js';
+import { attachRemoteGroup } from './sync.js';
 
 export const accountStorageKey = id => `splitcount-account-v1:${id}`;
 export const emptyState = () => ({ version: 1, activeGroupId: null, groups: [] });
@@ -12,13 +13,42 @@ export function asGuestWorkspace(state) {
   return { ...guest, groups: guest.groups.map(({ _account, ...group }) => group) };
 }
 
-export function loadWorkspace(accountId, storage) {
-  if (!accountId) return asGuestWorkspace(loadState(storage) || emptyState());
+function readWorkspace(accountId, storage) {
+  if (!accountId) {
+    const state = loadState(storage);
+    return state && asGuestWorkspace(state);
+  }
   try {
     const data = JSON.parse((storage ?? globalThis.localStorage).getItem(accountStorageKey(accountId)));
     if (validAccountWorkspace(data)) return data;
   } catch { /* An unavailable cache never replaces the remote account. */ }
-  return emptyState();
+  return null;
+}
+
+export const loadWorkspace = (accountId, storage) => readWorkspace(accountId, storage) ?? emptyState();
+
+/** Take what another tab saved, or its next save would be lost under this tab's older copy. */
+export function adoptWorkspace(current, saved) {
+  const groups = saved.groups.map(group => {
+    const mine = current.groups.find(item => item.id === group.id);
+    return mine?._shared && mine._shared.token === group._shared?.token && mine._shared.revision > group._shared.revision
+      ? attachRemoteGroup(group, { group: mine, revision: mine._shared.revision }, mine._shared) : group;
+  });
+  // Returning the same state skips a save, so two tabs never echo each other.
+  if (JSON.stringify(groups) === JSON.stringify(current.groups)) return current;
+  const activeGroupId = groups.some(group => group.id === current.activeGroupId) ? current.activeGroupId : saved.activeGroupId;
+  return { ...saved, groups, activeGroupId };
+}
+
+export function watchWorkspace(accountId, onSaved) {
+  const key = accountId ? accountStorageKey(accountId) : STORAGE_KEY;
+  const changed = event => {
+    // A cleared cache or data this version cannot read never replaces the open workspace.
+    const saved = event.key === key && event.newValue !== null && readWorkspace(accountId);
+    if (saved) onSaved(saved);
+  };
+  globalThis.addEventListener('storage', changed);
+  return () => globalThis.removeEventListener('storage', changed);
 }
 
 export function saveWorkspace(state, accountId, storage) {
