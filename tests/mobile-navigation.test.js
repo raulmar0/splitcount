@@ -68,7 +68,7 @@ async function mount(initialHistory = {}) {
       setOverlay(false);
       return false;
     } });
-    latest = { state, overlay, ...navigation, openOverlay: () => {
+    latest = { state, setState, overlay, ...navigation, openOverlay: () => {
       snapshot.current = structuredClone(globalThis.history.state);
       setOverlay(true);
     } };
@@ -136,4 +136,20 @@ test('unmount removes the Back listener after StrictMode remounting', async () =
   await app.close();
   globalThis.history.back();
   assert.equal(app.popCount, 1);
+});
+
+test('a group removed from another device returns to the list instead of showing a different group', async () => {
+  const app = await mount();
+  await act(async () => app.current.openGroup('trip'));
+  await act(async () => app.current.setState(previous => ({ activeGroupId: 'home', groups: previous.groups.slice(1) })));
+  assert.equal(app.current.screen, 'groups');
+  assert.equal(globalThis.history.state.buenpar.screen, 'groups');
+});
+
+test('reopening the current group leaves a single Back step', async () => {
+  const app = await mount();
+  await act(async () => app.current.openGroup('trip'));
+  await act(async () => app.current.openGroup('trip'));
+  await act(async () => globalThis.history.back());
+  assert.equal(app.current.screen, 'groups');
 });

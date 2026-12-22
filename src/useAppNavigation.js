@@ -26,8 +26,18 @@ export default function useAppNavigation({ state, setState, onPop, onNavigate })
     globalThis.addEventListener?.('popstate', pop);
     return () => globalThis.removeEventListener?.('popstate', pop);
   }, [setState]);
+  // A group can leave the list from another device or tab. Never show a different one in its place.
+  useEffect(() => {
+    const history = globalThis.history;
+    if (screen !== 'group' || state.groups.some(group => group.id === history?.state?.buenpar?.groupId)) return;
+    history?.replaceState(nextHistoryState(history.state, 'groups', null, true), '');
+    setScreen('groups');
+  }, [screen, state.groups]);
   const change = useCallback((nextScreen, groupId, replace) => {
     onNavigate?.();
+    // Reopening the current screen must not leave a Back step that does nothing.
+    const here = globalThis.history?.state?.buenpar;
+    replace ||= here?.screen === nextScreen && here.groupId === groupId && !globalThis.location?.hash;
     positions.current[screenRef.current] = globalThis.scrollY || 0;
     const historyState = nextHistoryState(globalThis.history?.state, nextScreen, groupId, replace);
     const path = `${globalThis.location?.pathname || '/'}${globalThis.location?.search || ''}`;

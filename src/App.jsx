@@ -237,11 +237,19 @@ function Workspace({ auth, pwa, saveIntent }) {
     setToast(storage === 'local' ? t('Guardado en este dispositivo') : t('Grupos añadidos a tu cuenta.'));
   }
   if(modal || filtersOpen || joinState) overlayHistory.current={state:globalThis.history?.state,url:globalThis.location?.href};
-  function handleOverlayBack() {
+  function handleOverlayBack(event) {
     if(!modal && !filtersOpen && !joinState)return true;
+    const busy = globalThis.document?.querySelector('dialog[open][data-close-disabled="true"]');
+    // Following an invitation in this tab also fires popstate, but on a new entry without state.
+    if (!busy && !event.state && parseInvite(globalThis.location?.hash)) {
+      saveIntent.current = null;
+      setModal(null);
+      setFiltersOpen(false);
+      return true;
+    }
     const snapshot=overlayHistory.current;
     if(snapshot)globalThis.history?.pushState(snapshot.state,'',snapshot.url);
-    if(globalThis.document?.querySelector('dialog[open][data-close-disabled="true"]'))return false;
+    if(busy)return false;
     if (modal?.type === 'signIn' || joinState) saveIntent.current = null;
     if (modal?.type === 'accountImport') closeAccountImport();
     else setModal(null);
