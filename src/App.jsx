@@ -261,7 +261,11 @@ function Workspace({ auth, pwa, saveIntent }) {
   useEffect(() => { document.documentElement.dataset.theme = theme; saveTheme(theme); }, [theme]);
   const syncLabel = group?._shared ? ({synced:t("Grupo sincronizado"),pending:t("Sincronizando…"),offline:t("Sin conexión"),error:t("No se pudo sincronizar")}[syncStatus] || t("Conectando…")) : storageError ? t("Cambios sin guardar") : t("Guardado en este dispositivo");
   function openExpenseFor(selected) { selectGroup(selected.id); setModal({ type: 'expense', baseGroup: selected }); }
-  function addExpense() { setModal(screen === 'group' ? { type: 'expense', baseGroup: group } : { type: 'chooseGroup' }); }
+  function addExpense() {
+    if (screen === 'group') setModal({ type: 'expense', baseGroup: group });
+    else if (activeGroups.length === 1) openExpenseFor(activeGroups[0]);
+    else setModal({ type: 'chooseGroup' });
+  }
   async function chooseIdentity(id) {
     if (accountId) await accountSync.chooseIdentity(group, id);
     else setState(current => ({ ...current, groups: current.groups.map(item => item.id === group.id ? { ...item, _selfId: id } : item) }));

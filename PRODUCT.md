@@ -6,7 +6,7 @@ Splitcount is an app available in Spanish, English, French, Portuguese and Itali
 
 The app starts at **Tus grupos**, a list of plans with member counts, currency and the current person's balance in each group. A shared group without a chosen local identity asks the person to select their name before showing a personal balance.
 
-The home header opens **Ajustes**. The bottom action adds an expense to the open group or asks which group to use from home. Desktop adds a sidebar. Tapping the group title opens group actions, including member editing and CSV export.
+The home header opens **Ajustes**. The bottom action adds an expense to the open group. From home it asks which group to use, or opens the form directly when only one group is active. Desktop adds a sidebar. Tapping the group title opens group actions, including member editing and CSV export.
 
 The personal balance stays visible across both tabs when the viewer has chosen a member. **Gastos** shows searchable expenses and the group total. **Saldos** shows pending transfers across the group above each member's net balance. The planner searches for fewer payments within a bounded work budget. Tapping a payment or person filters to that member's read-only movements. Recording a payment reduces the outstanding amounts and adds a history entry.
 
