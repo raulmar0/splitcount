@@ -10,7 +10,15 @@ import CustomSelect from './CustomSelect.jsx';
 import { useI18n } from './i18n.jsx';
 import { translate as t } from './i18n.js';
 
-const AdminDashboard = lazy(() => import('./AdminDashboard.jsx'));
+// A tab left open across a release asks for a file that no longer exists. Without this the whole app goes blank.
+const AdminDashboard = lazy(() => import('./AdminDashboard.jsx').catch(() => ({ default: AdminUnavailable })));
+
+function AdminUnavailable() {
+  return <div className="form-stack">
+    <p className="form-error" role="alert">{t('No se pudo abrir la administración. Revisa tu conexión y recarga la app.')}</p>
+    <button className="button secondary" onClick={() => location.reload()}>{t('Recargar')}</button>
+  </div>;
+}
 
 export function PwaBanner({ pwa, showInstall }) {
   const [steps, setSteps] = useState(false);

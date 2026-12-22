@@ -692,6 +692,13 @@ export default {
   'Usa Splitcount como app': ['Use Splitcount as an app', 'Utilisez l’app Splitcount', 'Use o app Splitcount', 'Usa Splitcount come app'],
   'Ver pasos': ['Show steps', 'Voir comment', 'Ver etapas', 'Istruzioni'],
   'Nueva versión disponible': ['New version available', 'Nouvelle version disponible', 'Nova versão disponível', 'Nuova versione disponibile'],
+  'No se pudo abrir la administración. Revisa tu conexión y recarga la app.': [
+    'Could not open administration. Check your connection and reload the app.',
+    'Impossible d’ouvrir l’administration. Vérifiez votre connexion et rechargez l’app.',
+    'Não foi possível abrir a administração. Verifique sua conexão e recarregue o app.',
+    'Impossibile aprire l’amministrazione. Controlla la connessione e ricarica l’app.'
+  ],
+  'Recargar': ['Reload', 'Recharger', 'Recarregar', 'Ricarica'],
   'Actualizar': ['Update', 'Mettre à jour', 'Atualizar', 'Aggiorna'],
   'Actualizando…': ['Updating…', 'Mise à jour…', 'Atualizando…', 'Aggiornamento…'],
   'En Safari, abre Archivo y elige Agregar al Dock.': [
