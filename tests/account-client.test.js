@@ -185,7 +185,7 @@ test('directory recovery preserves local edits and removes only missing account 
   const gate = defer(), started = defer(), fetcher = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     const response = await fetcher(url, options);
-    if (String(url).endsWith(kept.id)) { started.resolve(); await gate.promise; }
+    if (String(url).includes(kept.id)) { started.resolve(); await gate.promise; }
     return response;
   };
   await act(async () => a.current.account.leaveGroup(removed));
@@ -588,7 +588,7 @@ test('recovery is all-or-nothing on ledger failure and can retry without losing 
   const before = structuredClone(a.current.state);
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
-    if (String(url).endsWith(before.groups[1].id)) throw new Error('offline');
+    if (String(url).includes(before.groups[1].id)) throw new Error('offline');
     return originalFetch(url, options);
   };
   await act(async () => a.current.account.refresh());

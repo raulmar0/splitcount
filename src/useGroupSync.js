@@ -83,12 +83,12 @@ export default function useGroupSync({ state, setState, onJoined, onPreview, ena
     const scope = access.current;
     pollingSet.current.add(id);
     try {
-      const envelope = await fetchSharedGroup(capability, { signal: scope.signal });
+      const envelope = await fetchSharedGroup(capability, { signal: scope.signal, known: capability.revision });
       if (!mounted.current || !sameAccess(scope) || pendingSet.current.has(id)) return;
       const current = activeRef.current;
       if (current?.id !== id || !validSharing(current) || current._shared.token !== capability.token) return;
       // A response that began before a save must never rewind the cache.
-      if (envelope.revision > current._shared.revision) cacheEnvelope(id, envelope, capability, scope);
+      if (envelope?.revision > current._shared.revision) cacheEnvelope(id, envelope, capability, scope);
       report(id, 'synced');
     } catch (error) {
       const current = activeRef.current;

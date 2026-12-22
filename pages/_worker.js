@@ -13,7 +13,7 @@ export default {
       if (origin !== url.origin && (request.headers.get('Sec-Fetch-Site') !== 'same-origin'
         || (origin && origin !== 'null'))) return new Response(null, { status: 403 });
       url.pathname = url.pathname.slice(4);
-      url.search = '';
+      if (!/^\?revision=\d+$/.test(url.search)) url.search = '';
       const api = new Request(url, request);
       api.headers.set('Origin', url.origin);
       api.headers.delete('Referer');

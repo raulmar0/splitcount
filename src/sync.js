@@ -117,9 +117,11 @@ export async function createSharedGroup(group, options = {}) {
   return attachRemoteGroup(group, data, { id: data.group?.id, token: data.token });
 }
 
-export async function fetchSharedGroup(capability, options = {}) {
+/** Returns null when the server still has the known revision, so polls skip the whole ledger. */
+export async function fetchSharedGroup(capability, { known, ...options } = {}) {
   if (!ID.test(capability?.id) || !TOKEN.test(capability?.token)) throw new SyncError('El enlace del grupo no es válido.', 'access');
-  const data = await request(`/groups/${capability.id}`, { ...options, token: capability.token });
+  const data = await request(`/groups/${capability.id}${known ? `?revision=${known}` : ''}`, { ...options, token: capability.token });
+  if (known && data.group === undefined && data.revision === known) return null;
   if (!validEnvelope(data, capability.id)) throw new SyncError('El grupo recibido no es válido. Conservamos la última copia.');
   return data;
 }

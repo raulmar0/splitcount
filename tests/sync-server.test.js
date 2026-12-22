@@ -84,6 +84,22 @@ test('every read and patch requires the correct token, and unknown groups reveal
   assert.equal(missing.data.group, undefined);
 });
 
+test('reads skip the ledger only when the caller already has the current revision, also through the site', async () => {
+  const api = service();
+  const { data: { group: ledger, token } } = await api.create();
+  const path = `/groups/${ledger.id}`;
+  const changes = [{ collection: 'expenses', id: 'dinner', before: null, after: expense('dinner') }];
+  assert.equal((await api.request(path, { method: 'PATCH', token, body: { changes } })).data.revision, 2);
+  const read = async query => {
+    const request = new Request(`https://splitcount.raulmar.com/api${path}${query}`, { headers: { Authorization: `Bearer ${token}`, 'Sec-Fetch-Site': 'same-origin' } });
+    return (await site.fetch(request, { SYNC: { fetch: api.fetcher } })).json();
+  };
+  assert.deepEqual(await read('?revision=2'), { revision: 2 });
+  assert.equal((await read('?revision=1')).group.expenses.length, 1);
+  assert.equal((await read('?revision=2&other=1')).group.expenses.length, 1);
+  assert.equal((await api.request(`${path}?revision=2`, { token: 'a'.repeat(43) })).response.status, 401);
+});
+
 test('a branded invite serves group-specific HTML and JPEG without forwarding editor credentials to the preview', async () => {
   const api = service();
   const { data: { group: ledger, token, revision } } = await api.create();

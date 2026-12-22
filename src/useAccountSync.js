@@ -65,9 +65,11 @@ export default function useAccountSync({ auth, state, setState, paused = false }
         while (next < directory.groups.length && !stale()) {
           const index = next++;
           const entry = directory.groups[index];
-          const envelope = await fetchSharedGroup(entry, { signal });
+          const cached = latest.current.state.groups.find(group => group.id === entry.id && group._shared?.token === entry.token);
+          const known = cached?._shared.revision;
+          const envelope = await fetchSharedGroup(entry, { signal, known });
           check(signal);
-          recovered[index] = { entry, envelope };
+          recovered[index] = { entry, envelope: envelope ?? { group: cached, revision: known } };
         }
       }));
       check(signal);

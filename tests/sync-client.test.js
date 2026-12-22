@@ -55,6 +55,13 @@ test('sharing a local group sends its oldest entries first, as shared ledgers ap
   assert.deepEqual(local.expenses.map(item => item.id), ['new', 'old']);
 });
 
+test('a read with a known revision accepts both an unchanged reply and a full one from an older server', async () => {
+  const read = body => fetchSharedGroup(capability, { known: 3, fetcher: async () => response(body) });
+  assert.equal(await read({ revision: 3 }), null);
+  assert.equal((await read({ group: group(), revision: 3 })).group.id, id);
+  await assert.rejects(read({ revision: 4 }), SyncError);
+});
+
 test('reads send the key only in Authorization and never in the endpoint URL', async () => {
   let request;
   const result = await fetchSharedGroup(capability, { fetcher: async (url, options) => { request = { url, options }; return response({ group: group(), revision: 2 }); } });

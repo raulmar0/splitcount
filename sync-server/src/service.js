@@ -113,7 +113,7 @@ export class GroupStore {
   }
 
   async #handle(request) {
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams } = new URL(request.url);
     if (request.method === 'POST' && path === '/initialize') {
       // This internal route is never exposed by the public Worker router.
       if (await this.storage.get('record')) throw new HttpError(409, 'already_exists', 'El grupo ya existe.');
@@ -147,7 +147,11 @@ export class GroupStore {
       await this.storage.put('preview', { key, image, name, names: members.map(member => member.name) });
       return json({ key });
     }
-    if (request.method === 'GET') return json({ group: record.group, revision: record.revision });
+    if (request.method === 'GET') {
+      // Clients poll every few seconds. Skip the ledger when they already have this revision.
+      const current = searchParams.get('revision') === String(record.revision);
+      return json({ ...(!current && { group: record.group }), revision: record.revision });
+    }
     if (request.method !== 'PATCH') throw new HttpError(404, 'not_found', 'No se encontró esta ruta.');
     const payload = await readJson(request);
     let group;
