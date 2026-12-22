@@ -107,8 +107,13 @@ async function request(path, { method = 'GET', body, token, fetcher = globalThis
   return data;
 }
 
+/** Local groups keep the newest entry first; shared ledgers append it last. */
+export const sharedLedger = group => canonicalizeGroup({
+  ...group, expenses: [...group.expenses].reverse(), settlements: [...group.settlements].reverse(),
+});
+
 export async function createSharedGroup(group, options = {}) {
-  const data = await request('/groups', { ...options, method: 'POST', body: { group: canonicalizeGroup(group) } });
+  const data = await request('/groups', { ...options, method: 'POST', body: { group: sharedLedger(group) } });
   return attachRemoteGroup(group, data, { id: data.group?.id, token: data.token });
 }
 

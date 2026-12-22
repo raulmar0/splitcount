@@ -31,11 +31,16 @@ export function calculateBalances(group) {
   return balances;
 }
 
+/** Entries carry no time: shared ledgers append the newest, local ones prepend it. */
+export function newestFirst(group, entries) {
+  return (group._shared ? [...entries].reverse() : [...entries]).sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export function memberMovements(group, id) {
-  const payments = group.settlements
+  const payments = newestFirst(group, group.settlements)
     .filter(payment => payment.from === id || payment.to === id)
     .map(payment => ({ payment, date: payment.date, net: payment.from === id ? payment.amount : -payment.amount }));
-  const expenses = group.expenses
+  const expenses = newestFirst(group, group.expenses)
     .filter(expense => expense.paidBy === id || Object.hasOwn(expense.shares, id))
     .map(expense => {
       const share = Object.hasOwn(expense.shares, id) ? expense.shares[id] : 0;

@@ -301,3 +301,10 @@ test('large net debts produce transfers that can each be recorded within the amo
   assert.equal(domain.validateState(state), true);
   assert.deepEqual(domain.calculateBalances(group), { ana: 0, bea: 0, car: 0 });
 });
+
+test('same-day entries list the newest first in local ledgers, which prepend, and shared ones, which append', () => {
+  const entries = [['a', '2026-10-27'], ['b', '2026-10-28'], ['c', '2026-10-27']].map(([id, date]) => ({ id, date }));
+  assert.deepEqual(domain.newestFirst({}, entries).map(entry => entry.id), ['b', 'a', 'c']);
+  assert.deepEqual(domain.newestFirst({ _shared: {} }, entries).map(entry => entry.id), ['b', 'c', 'a']);
+  assert.deepEqual(entries.map(entry => entry.id), ['a', 'b', 'c']);
+});

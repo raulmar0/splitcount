@@ -1,5 +1,4 @@
-import { SYNC_API, attachRemoteGroup, isSharedMetadata, SyncError } from './sync.js';
-import { canonicalizeGroup } from './sync-protocol.js';
+import { SYNC_API, attachRemoteGroup, isSharedMetadata, sharedLedger, SyncError } from './sync.js';
 import { selfMemberId } from './groups.js';
 import { authorization, SESSION_ID } from './session.js';
 
@@ -32,7 +31,7 @@ export function registrationBody(group, sourceId) {
   const selfId = selfMemberId(group);
   return group._shared
     ? { sourceId, id: group._shared.id, token: group._shared.token, selfId }
-    : { sourceId, group: canonicalizeGroup(group), selfId };
+    : { sourceId, group: sharedLedger(group), selfId };
 }
 
 export function isAccountApiPath(path) {

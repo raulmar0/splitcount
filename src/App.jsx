@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ArrowRight, Plus, Search, X, CheckCheck, Upload, Settings2, LayoutGrid, HelpCircle, Utensils, Car, BedDouble, ShoppingBag, Sparkles, ReceiptText, Trash2, Pencil, ShieldCheck, CircleCheck, Share2, CloudOff, ArrowLeft, Filter, Settings, Link2 } from 'lucide-react';
-import { MAX_AMOUNT, calculateBalances, formatMoney, parseMoney, validateState, isDate } from './domain.js';
+import { MAX_AMOUNT, calculateBalances, formatMoney, newestFirst, parseMoney, validateState, isDate } from './domain.js';
 import { convertExpense, groupMoney, loadCurrency, saveCurrency } from './currency.js';
 import { selfMemberId } from './groups.js';
 import { Balance, Balances, GroupInfo, GroupTabs, DatedRow, balanceLabel, memberName } from './Ledger.jsx';
@@ -308,7 +308,8 @@ function Workspace({ auth, pwa, saveIntent }) {
   const openDetail = useCallback(expense => setModal({ type: 'detail', expense, baseGroup: group }), [group]);
   const sortedExpenses = useMemo(() => {
     if (!visibleGroup || tab !== 'expenses') return [];
-    return [...visibleGroup.expenses].sort((a, b) => sort === 'amount' ? b.amount - a.amount : b.date.localeCompare(a.date));
+    const recent = newestFirst(visibleGroup, visibleGroup.expenses);
+    return sort === 'amount' ? recent.sort((a, b) => b.amount - a.amount) : recent;
   }, [visibleGroup, tab, sort]);
   const filteredExpenses = useMemo(() => {
     if (!query && category === 'all') return sortedExpenses;

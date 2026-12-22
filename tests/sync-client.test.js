@@ -46,6 +46,15 @@ test('creating a shared group validates the response before returning a capabili
   await assert.rejects(() => createSharedGroup(group(), { fetcher: async () => response({ group: {}, revision: 1, token }) }), SyncError);
 });
 
+test('sharing a local group sends its oldest entries first, as shared ledgers append', async () => {
+  const [entry] = group().expenses;
+  const local = { ...group(), expenses: ['new', 'old'].map(id => ({ ...entry, id })) };
+  let sent;
+  await createSharedGroup(local, { fetcher: async (_url, options) => { sent = JSON.parse(options.body).group; return response({ group: sent, revision: 1, token }); } });
+  assert.deepEqual(sent.expenses.map(item => item.id), ['old', 'new']);
+  assert.deepEqual(local.expenses.map(item => item.id), ['new', 'old']);
+});
+
 test('reads send the key only in Authorization and never in the endpoint URL', async () => {
   let request;
   const result = await fetchSharedGroup(capability, { fetcher: async (url, options) => { request = { url, options }; return response({ group: group(), revision: 2 }); } });

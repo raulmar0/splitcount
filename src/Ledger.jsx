@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Download, Pencil, Plus, Share2, Trash2, UserRound, Users, X } from 'lucide-react';
-import { memberMovements, suggestSettlements } from './domain.js';
+import { memberMovements, newestFirst, suggestSettlements } from './domain.js';
 import { translate as t } from './i18n.js';
 import Modal from './Modal.jsx';
 
@@ -114,7 +114,7 @@ export function Balances({ group, me, balances, money, dateLabel, modal, setModa
         {showHistory ? <button className="icon-button" aria-label={t('Volver a pendientes')} onClick={() => setHistory(false)}><X size={20} /></button>
           : !!registered && <button className="text-button" onClick={() => setHistory(true)}>{t(registered === 1 ? '{count} registrado' : '{count} registrados', { count: registered })}<ChevronRight size={15} /></button>}
       </div>
-      {showHistory ? group.settlements.map(payment => <div className="payment-row" key={payment.id}>
+      {showHistory ? newestFirst(group, group.settlements).map(payment => <div className="payment-row" key={payment.id}>
         {transferRow(payment)}
         <button className="icon-button" aria-label={t('Eliminar pago de {name}', { name: memberName(group, payment.from) })} onClick={() => setModal({ type: 'deletePayment', payment })}><Trash2 size={16} /></button>
       </div>) : pending.map((payment, i) => transferRow(payment, i))}</section>
