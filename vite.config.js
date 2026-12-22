@@ -20,7 +20,8 @@ export default defineConfig({
       workbox: {
         importScripts: ['push-worker.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,jpg}'],
-        globIgnores: ['brand/buenpar-symbol.png', 'brand/splitcount-symbol.png'],
+        // Link previews and sharing need a connection anyway; oaxaca.jpg is no longer shown.
+        globIgnores: ['brand/buenpar-symbol.png', 'brand/splitcount-symbol.png', 'brand/og.jpg', 'brand/invite.jpg', 'oaxaca.jpg'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         skipWaiting: true,
